@@ -136,3 +136,50 @@ const { detectDeviceVariant } = await import('../functions/rag.js');
 assert.equal(detectDeviceVariant('ThinkPad T14', b2).suggestedDevice, 'Lenovo ThinkPad T14 Gen 3');
 
 });
+
+test('Worker: SPA-Fallback für Deep-Links', async () => {
+  const worker = (await import('../functions/_worker.js')).default;
+
+  /* Nachbildung der Asset-Bindung: /index.html existiert, alles andere nicht. */
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        const { pathname } = new URL(request.url);
+        if (pathname === '/' || pathname === '/index.html') {
+          return new Response('<div id="root"></div>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' },
+          });
+        }
+        if (pathname === '/assets/app.js') {
+          return new Response('console.log(1)', { status: 200 });
+        }
+        return new Response('not found', { status: 404 });
+      },
+    },
+  };
+
+  const ctx = {};
+  const get = (path) => worker.fetch(new Request(`https://mendoor.example${path}`), env, ctx);
+
+  // Client-Route ohne Datei → index.html (sonst 404 beim Teilen von Links)
+  for (const path of [
+    '/device/iphone-14-pro',
+    '/device/iphone-14-pro/repairguides/111/akku-austauschen',
+    '/inspiration/dashcam',
+  ]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assert.match(await res.text(), /id="root"/, path);
+  }
+
+  // Echte Assets bleiben unberührt
+  const asset = await get('/assets/app.js');
+  assert.equal(asset.status, 200);
+  assert.equal(await asset.text(), 'console.log(1)');
+
+  // Health-Check bleibt beim Worker
+  const ping = await get('/api/ping');
+  assert.equal(ping.status, 200);
+  assert.equal((await ping.json()).status, 'ok');
+});

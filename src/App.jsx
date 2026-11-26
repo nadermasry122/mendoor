@@ -12,9 +12,8 @@ import { DisposalScreen } from './components/disposal/DisposalScreen.jsx';
 /*
  * App-Shell: Auf Mobil/Tablet übernimmt die Bottom-Nav die Navigation, ab
  * Desktop die persistente Sidebar (ADR C10). Der Screen wird anhand des
- * Navigationszustands ausgetauscht. Die Navigation ist bewusst zustands-
- * (nicht URL-)basiert, damit das bestehende Worker-Asset-Deployment
- * unverändert weiterläuft.
+ * Navigationszustands ausgetauscht; jeder Screen hat dabei einen echten
+ * Pfad samt History-Eintrag (ADR C11, lib/routing.js).
  */
 export function App() {
   const { screen, params, toast } = useApp();

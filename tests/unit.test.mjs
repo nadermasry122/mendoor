@@ -131,3 +131,83 @@ test('Entsorgungs- und Wiederverkaufs-URLs', async () => {
   assert.match(urls.ebay, /ebay\.de\/sch\/i\.html\?_nkw=Dell%20Latitude%205420/);
   assert.match(urls.ebay, /LH_Sold=1/);
 });
+
+test('URL-Routing: Slugs, Pfade und Rückweg', async () => {
+  const {
+    slugify, prettyDeviceName, guideSlugFromTitle,
+    pathFor, parsePath, parseLegacyHash,
+  } = await import('../src/lib/routing.js');
+
+  // Slugs
+  assert.equal(slugify('iPhone 14 Pro'), 'iphone-14-pro');
+  assert.equal(slugify('Kühlschrank Bosch Serie 6'), 'kuehlschrank-bosch-serie-6');
+  assert.equal(slugify('Straße & Co. (2021)'), 'strasse-co-2021');
+  assert.equal(slugify('   '), '');
+
+  // Rückweg: Slug → lesbarer Name
+  assert.equal(prettyDeviceName('iphone-14-pro'), 'iPhone 14 Pro');
+  assert.equal(prettyDeviceName('dell-latitude-5420'), 'Dell Latitude 5420');
+  assert.equal(prettyDeviceName('lenovo-thinkpad-t14-gen-3'), 'Lenovo ThinkPad T14 Gen 3');
+  assert.equal(prettyDeviceName('sony-wh-1000xm4'), 'Sony Wh 1000XM4');
+  for (const name of ['iPhone 14 Pro', 'Dell Latitude 5420', 'Samsung Galaxy S21']) {
+    assert.equal(prettyDeviceName(slugify(name)), name, name);
+  }
+
+  // Guide-Slug kürzt das Gerätepräfix ab
+  assert.equal(guideSlugFromTitle('Dell Latitude 5420 Akku austauschen', 'Dell Latitude 5420'), 'akku-austauschen');
+  assert.equal(guideSlugFromTitle('Akku austauschen', 'iPhone 14 Pro'), 'akku-austauschen');
+
+  // Pfade
+  assert.equal(pathFor('home'), '/');
+  assert.equal(pathFor('scanner'), '/scanner');
+  assert.equal(pathFor('result', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro');
+  assert.equal(pathFor('result', { device: 'iPhone 14 Pro' }), '/device/iphone-14-pro');
+  assert.equal(pathFor('guides', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/repairguides');
+  assert.equal(pathFor('disposal', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/disposal');
+  assert.equal(pathFor('inspirationDetail', { inspirationId: 'dashcam' }), '/inspiration/dashcam');
+
+  const guidePath = pathFor('guideDetail', {
+    deviceSlug: 'dell-latitude-5420',
+    guideId: 111,
+    guideSlug: 'akku-austauschen',
+  });
+  assert.equal(guidePath, '/device/dell-latitude-5420/repairguides/111/akku-austauschen');
+  assert.deepEqual(parsePath(guidePath), {
+    screen: 'guideDetail',
+    params: { deviceSlug: 'dell-latitude-5420', guideId: '111', guideSlug: 'akku-austauschen' },
+  });
+
+  // Rückweg ohne Slug
+  assert.deepEqual(parsePath('/device/dell-latitude-5420/repairguides/111'), {
+    screen: 'guideDetail',
+    params: { deviceSlug: 'dell-latitude-5420', guideId: '111' },
+  });
+
+  // Weitere Routen
+  assert.deepEqual(parsePath('/'), { screen: 'home', params: {} });
+  assert.deepEqual(parsePath('/scanner'), { screen: 'scanner', params: {} });
+  assert.deepEqual(parsePath('/device/iphone-14-pro'), {
+    screen: 'result', params: { deviceSlug: 'iphone-14-pro' },
+  });
+  assert.deepEqual(parsePath('/device/iphone-14-pro/repairguides'), {
+    screen: 'guides', params: { deviceSlug: 'iphone-14-pro' },
+  });
+  assert.deepEqual(parsePath('/device/iphone-14-pro/disposal'), {
+    screen: 'disposal', params: { deviceSlug: 'iphone-14-pro' },
+  });
+  assert.deepEqual(parsePath('/inspiration/dashcam'), {
+    screen: 'inspirationDetail', params: { inspirationId: 'dashcam' },
+  });
+
+  // Unbekannte und kaputte Pfade fallen auf den Start zurück
+  assert.deepEqual(parsePath('/gibtesnicht'), { screen: 'home', params: {} });
+  assert.deepEqual(parsePath('/device/%E0%A4%A'), { screen: 'home', params: {} });
+
+  // Alte Hash-Links
+  assert.deepEqual(parseLegacyHash('#/guide/111'), {
+    screen: 'guideDetail', params: { guideId: '111' },
+  });
+  assert.deepEqual(parseLegacyHash('#/result'), { screen: 'result', params: {} });
+  assert.equal(parseLegacyHash(''), null);
+  assert.equal(parseLegacyHash('#/unbekannt'), null);
+});

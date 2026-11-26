@@ -40,6 +40,26 @@ Im Browser-DevTools Responsive Mode diese Breiten testen:
 - `1200 px` – Desktop, Sidebar
 - `1440 px` – Wide, breitere Shell
 
+## URLs
+
+Jeder Screen hat einen sprechenden, hierarchischen Pfad — Links lassen sich
+merken, kopieren und teilen:
+
+| Pfad | Screen |
+| --- | --- |
+| `/` | Start |
+| `/scanner` | Scan |
+| `/device/iphone-14-pro` | Ergebnis |
+| `/device/iphone-14-pro/repairguides` | Anleitungsliste |
+| `/device/iphone-14-pro/repairguides/442528/display-tauschen` | Anleitung |
+| `/device/iphone-14-pro/disposal` | Entsorgung & Wiederverkauf |
+| `/inspiration/dashcam` | Reuse-Idee |
+
+Maßgeblich ist immer die ID; der Text-Slug dahinter ist kosmetisch und wird
+beim Laden an den echten Titel angeglichen. Alte Hash-Links (`#/guide/111`)
+werden automatisch umgeschrieben. Der Worker liefert für unbekannte Pfade
+`index.html` aus (SPA-Fallback), damit Deep-Links und Reloads funktionieren.
+
 ## Build
 
 ```bash

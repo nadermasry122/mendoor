@@ -1,67 +1,37 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEMO_DEVICE } from '../constants/content.js';
+import {
+  guideSlugFromTitle,
+  parseLegacyHash,
+  parsePath,
+  pathFor,
+  prettyDeviceName,
+  slugify,
+} from '../lib/routing.js';
 
 const AppContext = createContext(null);
 
 /* ── URL-/History-Abbildung ─────────────────────────────────────────────
- * Die App bleibt eine Single-Page-Application, bekommt aber für jeden
- * internen Screen einen echten History-Eintrag. Dadurch führen Browser-
- * Zurück, Android-Back und iOS-Swipe innerhalb der App zurück, statt den
- * Tab zu schließen. Die Hash-Route ist serverseitig unkritisch: Der Worker
- * liefert immer dieselbe index.html aus.
+ * Jeder Screen hat einen echten, hierarchischen Pfad (siehe lib/routing.js)
+ * und einen eigenen History-Eintrag. Dadurch funktionieren Browser-Zurück,
+ * Android-Back und iOS-Swipe innerhalb der App — und Links lassen sich
+ * merken, kopieren und teilen.
+ *
+ * Der exakte Gerätename wird zusätzlich im history.state geführt, weil der
+ * Slug verlustbehaftet ist (Umlaute, Groß-/Kleinschreibung). Beim Öffnen
+ * eines geteilten Links wird der Name aus dem Slug rekonstruiert.
  * ─────────────────────────────────────────────────────────────────────── */
-const HASH_PREFIX = '#/';
 
-function baseUrl() {
-  return `${window.location.pathname}${window.location.search}`;
+/* Screens, die ein Gerät im Pfad tragen. */
+const DEVICE_SCREENS = new Set(['result', 'guides', 'guideDetail', 'disposal']);
+
+function usesDevice(screen) {
+  return DEVICE_SCREENS.has(screen);
 }
 
-function urlFor(screen, params = {}) {
-  const base = baseUrl();
-  switch (screen) {
-    case 'scanner':
-      return `${base}${HASH_PREFIX}scanner`;
-    case 'result':
-      return `${base}${HASH_PREFIX}result`;
-    case 'guides':
-      return `${base}${HASH_PREFIX}guides`;
-    case 'guideDetail':
-      return `${base}${HASH_PREFIX}guide/${encodeURIComponent(params.guideId || '')}`;
-    case 'inspirationDetail':
-      return `${base}${HASH_PREFIX}inspiration/${encodeURIComponent(params.inspirationId || '')}`;
-    case 'disposal':
-      return `${base}${HASH_PREFIX}disposal`;
-    case 'home':
-    default:
-      return base;
-  }
-}
-
-function readRouteFromLocation() {
-  if (typeof window === 'undefined') return { screen: 'home', params: {} };
-
-  const raw = window.location.hash.replace(/^#\/?/, '');
-  if (!raw) return { screen: 'home', params: {} };
-
-  const [route, id] = raw.split('/');
-  switch (route) {
-    case 'scanner':
-      return { screen: 'scanner', params: {} };
-    case 'result':
-      return { screen: 'result', params: {} };
-    case 'guides':
-      return { screen: 'guides', params: {} };
-    case 'guide':
-      return id ? { screen: 'guideDetail', params: { guideId: decodeURIComponent(id) } } : { screen: 'guides', params: {} };
-    case 'inspiration':
-      return id
-        ? { screen: 'inspirationDetail', params: { inspirationId: decodeURIComponent(id) } }
-        : { screen: 'home', params: {} };
-    case 'disposal':
-      return { screen: 'disposal', params: {} };
-    default:
-      return { screen: 'home', params: {} };
-  }
+/* Query-Parameter (z. B. `?debug=1`) über Navigationen hinweg behalten. */
+function withSearch(path) {
+  return `${path}${typeof window !== 'undefined' ? window.location.search : ''}`;
 }
 
 function sameParams(a, b) {
@@ -69,22 +39,35 @@ function sameParams(a, b) {
 }
 
 /*
- * Zentraler App-Zustand: Navigation (screenzustandsbasiert, aber mit
- * History-Einträgen), das aktuell gewählte Gerät, die letzten Scans und
- * der Toast.
+ * Zentraler App-Zustand: Navigation (Pfad + History), das aktuell gewählte
+ * Gerät, die letzten Scans und der Toast.
  */
 export function AppProvider({ children }) {
   const initialRouteRef = useRef(null);
   if (initialRouteRef.current === null) {
-    const route = readRouteFromLocation();
+    /* Alte Hash-Links (`#/guide/111`) werden auf den neuen Pfad umgeschrieben. */
+    const legacy = typeof window !== 'undefined' ? parseLegacyHash(window.location.hash) : null;
+    const parsed = legacy || parsePath(typeof window !== 'undefined' ? window.location.pathname : '/');
+
     const existing = typeof window !== 'undefined' ? window.history.state : null;
     const depth = existing && existing.__mendooR ? Number(existing.depth) || 0 : 0;
-    initialRouteRef.current = { ...route, depth };
+
+    const deviceName = usesDevice(parsed.screen)
+      ? parsed.params.deviceSlug
+        ? prettyDeviceName(parsed.params.deviceSlug)
+        : DEMO_DEVICE
+      : DEMO_DEVICE;
+
+    const params = { ...parsed.params };
+    if (usesDevice(parsed.screen) && !params.deviceSlug) params.deviceSlug = slugify(deviceName);
+
+    initialRouteRef.current = { screen: parsed.screen, params, depth, deviceName };
+
     if (typeof window !== 'undefined') {
       window.history.replaceState(
-        { __mendooR: true, screen: route.screen, params: route.params, depth },
+        { __mendooR: true, screen: parsed.screen, params, depth, deviceName },
         '',
-        urlFor(route.screen, route.params)
+        withSearch(pathFor(parsed.screen, params))
       );
     }
   }
@@ -94,7 +77,7 @@ export function AppProvider({ children }) {
   /* Gerätekontext (ADR D9): Name ist maßgeblich, dazu kommt der bereinigte
      Typenschild-Text aus dem Scan — nur im Speicher, nicht persistiert. */
   const [deviceContext, setDeviceContext] = useState({
-    name: DEMO_DEVICE,
+    name: initialRouteRef.current.deviceName,
     rawText: '',
     candidates: [],
   });
@@ -103,25 +86,48 @@ export function AppProvider({ children }) {
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
+  /* Refs für stabile Callbacks und für Werte, die im selben Tick
+     weitergereicht werden müssen (Scan → Ergebnis). */
+  const deviceNameRef = useRef(initialRouteRef.current.deviceName);
+  const routeRef = useRef({ screen, params });
+  routeRef.current = { screen, params };
+
   const navigate = useCallback((next, nextParams = {}, options = {}) => {
+    if (typeof window === 'undefined') return;
+
     const replace = options.replace === true;
-    const current = typeof window !== 'undefined' ? window.history.state : null;
+
+    /* Gerätename: explizit übergeben (z. B. direkt nach einem Scan) oder
+       der aktuelle Kontext. Der Ref ist wichtig, weil `openDevice` und
+       `navigate('result')` im selben Tick laufen. */
+    const deviceName = String(nextParams.device || deviceNameRef.current || DEMO_DEVICE).trim();
+
+    const resolved = { ...nextParams };
+    delete resolved.device;
+    if (usesDevice(next) && !resolved.deviceSlug) resolved.deviceSlug = slugify(deviceName);
+
+    const current = window.history.state;
     const currentDepth = current && current.__mendooR ? Number(current.depth) || 0 : 0;
 
     /* Doppelte Einträge durch wiederholtes Tippen auf dasselbe Ziel vermeiden. */
-    if (!replace && current && current.__mendooR && current.screen === next && sameParams(current.params, nextParams)) {
+    if (
+      !replace &&
+      current &&
+      current.__mendooR &&
+      current.screen === next &&
+      sameParams(current.params, resolved) &&
+      (current.deviceName || '') === (usesDevice(next) ? deviceName : current.deviceName || '')
+    ) {
       return;
     }
 
     const depth = replace ? currentDepth : currentDepth + 1;
-    setParams(nextParams);
     setScreen(next);
+    setParams(resolved);
 
-    if (typeof window !== 'undefined') {
-      const state = { __mendooR: true, screen: next, params: nextParams, depth };
-      const method = replace ? 'replaceState' : 'pushState';
-      window.history[method](state, '', urlFor(next, nextParams));
-    }
+    const state = { __mendooR: true, screen: next, params: resolved, depth, deviceName };
+    const method = replace ? 'replaceState' : 'pushState';
+    window.history[method](state, '', withSearch(pathFor(next, resolved)));
   }, []);
 
   /*
@@ -139,28 +145,58 @@ export function AppProvider({ children }) {
     navigate(fallback, fallbackParams, { replace: true });
   }, [navigate]);
 
+  /*
+   * Kanonische Guide-URL setzen: Sobald der Titel geladen ist, wird der
+   * Text-Slug im Pfad an den echten Titel angeglichen (`.../111/akku-tausch`).
+   * Die ID bleibt unverändert — der Slug ist reine Kosmetik.
+   */
+  const canonicalizeGuide = useCallback((title) => {
+    if (typeof window === 'undefined' || !title) return;
+    const { screen: activeScreen, params: activeParams } = routeRef.current;
+    if (activeScreen !== 'guideDetail' || !activeParams.guideId) return;
+
+    const guideSlug = guideSlugFromTitle(title, deviceNameRef.current);
+    if (!guideSlug || guideSlug === activeParams.guideSlug) return;
+
+    const nextParams = { ...activeParams, guideSlug };
+    const state = window.history.state || {};
+    window.history.replaceState(
+      { ...state, params: nextParams },
+      '',
+      withSearch(pathFor('guideDetail', nextParams))
+    );
+    setParams(nextParams);
+  }, []);
+
   useEffect(() => {
     const applyRoute = (route) => {
+      const nextParams = route.params || {};
       setScreen(route.screen);
-      setParams(route.params || {});
+      setParams(nextParams);
+
+      if (!usesDevice(route.screen)) return;
+
+      const nextName =
+        nextParams.device ||
+        route.deviceName ||
+        (nextParams.deviceSlug ? prettyDeviceName(nextParams.deviceSlug) : deviceNameRef.current);
+
+      if (!nextName) return;
+      deviceNameRef.current = nextName;
+      setDeviceContext((prev) => (prev.name === nextName ? prev : { ...prev, name: nextName }));
     };
 
     const onPopState = (event) => {
-      if (event.state && event.state.__mendooR && event.state.screen) {
-        applyRoute({ screen: event.state.screen, params: event.state.params || {} });
+      const state = event.state;
+      if (state && state.__mendooR && state.screen) {
+        applyRoute({ screen: state.screen, params: state.params || {}, deviceName: state.deviceName });
       } else {
-        applyRoute(readRouteFromLocation());
+        applyRoute(parsePath(window.location.pathname));
       }
     };
 
-    const onHashChange = () => applyRoute(readRouteFromLocation());
-
     window.addEventListener('popstate', onPopState);
-    window.addEventListener('hashchange', onHashChange);
-    return () => {
-      window.removeEventListener('popstate', onPopState);
-      window.removeEventListener('hashchange', onHashChange);
-    };
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const showToast = useCallback((message) => {
@@ -181,6 +217,10 @@ export function AppProvider({ children }) {
     const trimmed = String(name || '').trim();
     if (!trimmed) return;
 
+    /* Sofort im Ref, damit ein direkt folgendes navigate('result') den
+       neuen Namen in die URL schreibt. */
+    deviceNameRef.current = trimmed;
+
     setDeviceContext({
       name: trimmed,
       rawText: String(meta.rawText || '').slice(0, 2000),
@@ -198,6 +238,7 @@ export function AppProvider({ children }) {
   const updateDevice = useCallback((name) => {
     const trimmed = String(name || '').trim();
     if (!trimmed) return;
+    deviceNameRef.current = trimmed;
     setDeviceContext((prev) => ({ ...prev, name: trimmed }));
     setRecentScans((prev) => {
       const entry = { id: `${trimmed}-${Date.now()}`, name: trimmed, icon: 'smartphone', meta: 'Korrigiert' };
@@ -212,6 +253,7 @@ export function AppProvider({ children }) {
       params,
       navigate,
       goBack,
+      canonicalizeGuide,
       currentDevice,
       deviceContext,
       openDevice,
@@ -220,7 +262,7 @@ export function AppProvider({ children }) {
       toast,
       showToast,
     }),
-    [screen, params, navigate, goBack, currentDevice, deviceContext, openDevice, updateDevice, recentScans, toast, showToast]
+    [screen, params, navigate, goBack, canonicalizeGuide, currentDevice, deviceContext, openDevice, updateDevice, recentScans, toast, showToast]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

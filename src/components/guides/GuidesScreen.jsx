@@ -5,6 +5,7 @@ import { ScreenHeader } from '../ui/ScreenHeader.jsx';
 import { SkeletonList } from '../ui/Skeleton.jsx';
 import { StateBox } from '../ui/StateBox.jsx';
 import { GuideCard } from './GuideCard.jsx';
+import { guideSlugFromTitle } from '../../lib/routing.js';
 
 export function GuidesScreen() {
   const { currentDevice, navigate, goBack } = useApp();
@@ -13,7 +14,13 @@ export function GuidesScreen() {
     [currentDevice]
   );
 
-  const openGuide = (id) => navigate('guideDetail', { guideId: id });
+  /* Der Titel wandert als lesbarer Slug in die URL; die ID bleibt
+     maßgeblich (siehe lib/routing.js). */
+  const openGuide = (guide) =>
+    navigate('guideDetail', {
+      guideId: guide.guideid,
+      guideSlug: guideSlugFromTitle(guide.title, currentDevice),
+    });
 
   return (
     <div className="screen guides-screen">
@@ -68,7 +75,7 @@ export function GuidesScreen() {
 
         {status === 'ready' &&
           guides.map((guide) => (
-            <GuideCard key={guide.guideid} guide={guide} onOpen={() => openGuide(guide.guideid)} />
+            <GuideCard key={guide.guideid} guide={guide} onOpen={() => openGuide(guide)} />
           ))}
       </div>
     </div>

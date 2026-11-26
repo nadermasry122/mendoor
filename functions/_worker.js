@@ -56,9 +56,25 @@ export default {
     }
 
     // ── Everything else → static files ──
-    return env.ASSETS.fetch(request);
+    return serveAssetOrApp(request, url, env);
   }
 };
+
+/* Auslieferung der statischen Dateien inklusive SPA-Fallback.
+ *
+ * Client-Routen wie /device/iphone-14-pro/repairguides sind echte Pfade
+ * (ADR C11). Existiert dafür keine Datei, liefert der Worker die
+ * index.html — sonst würden Deep-Links und Reloads mit 404 enden.
+ * Echte Assets (JS, CSS, Bilder) und /api/* bleiben unberührt.
+ */
+async function serveAssetOrApp(request, url, env) {
+  const response = await env.ASSETS.fetch(request);
+  if (response.status !== 404) return response;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return response;
+
+  const indexUrl = new URL('/index.html', url);
+  return env.ASSETS.fetch(new Request(indexUrl.toString(), request));
+}
 
 /* Legacy-MVP-Umschaltung: erkennt u. a. ?version=legacy, ?legacy=1,
    ?utm_content=legacy oder ?utm_campaign=old (siehe fetch-Routing oben). */

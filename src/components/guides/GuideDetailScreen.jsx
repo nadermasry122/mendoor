@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { fetchGuideDetail } from '../../lib/api.js';
 import { mapDifficulty } from '../../lib/search.js';
@@ -68,8 +69,14 @@ function StepList({ steps, className = '' }) {
 }
 
 export function GuideDetailScreen({ guideId }) {
-  const { goBack } = useApp();
+  const { goBack, canonicalizeGuide } = useApp();
   const { status, data: guide, reload } = useAsyncData(() => fetchGuideDetail(guideId), [guideId]);
+
+  /* Sobald der Titel bekannt ist, wird der Slug im Pfad an den echten Titel
+     angeglichen. Die ID bleibt unverändert. */
+  useEffect(() => {
+    if (guide?.title) canonicalizeGuide(guide.title);
+  }, [guide, canonicalizeGuide]);
 
   const heroImage =
     guide?.image && (guide.image.large || guide.image.standard || guide.image.medium);
