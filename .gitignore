@@ -1,3 +1,14 @@
+<<<<<<< Updated upstream
+=======
+# dependencies
+node_modules/
+
+# build output
+dist/
+website/dist/
+website/csp.generated.mjs
+
+>>>>>>> Stashed changes
 # wrangler files
 .dev.vars*
 !.dev.vars.example
@@ -8,3 +19,30 @@
 *.key
 *.pem
 secrets.json
+<<<<<<< Updated upstream
+=======
+
+# Wissenschaftliche Vertiefung — lokaler Arbeitsordner, nicht versionieren
+Wissenschaftliche-Vertiefung/
+
+# Tests
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+coverage/
+
+# Plagiatsprüfung — separates Prüfwerkzeug zur Bachelorarbeit, nicht Teil der App
+plagiat-analyse/
+
+# lokale Scratch-Ordner / Logs
+code/
+*.log
+!npm-debug.log
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+>>>>>>> Stashed changes
