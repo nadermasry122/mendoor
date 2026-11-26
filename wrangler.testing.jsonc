@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mendoor-testing",
+  "main": "functions/_worker.js",
+  "compatibility_date": "2026-07-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "ai": { "binding": "AI" },
+  "build": {
+    "command": "npm run build",
+    "cwd": "."
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/"]
+  },
+  "secrets_store_secrets": [
+    {
+      "binding": "GOOGLE_VISION_API_KEY",
+      "store_id": "474f30c9972f4137a00753d09323ea56",
+      "secret_name": "googlecloudvisionapi"
+    },
+    {
+      "binding": "TAVILY_API_KEY",
+      "store_id": "474f30c9972f4137a00753d09323ea56",
+      "secret_name": "TAVILY_API_KEY"
+    }
+  ]
+}

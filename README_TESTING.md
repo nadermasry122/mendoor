@@ -47,6 +47,30 @@ npm run build
 npm run preview
 ```
 
+## Live testen (Cloudflare)
+
+Der Branch wird beim Push **nicht automatisch** live gestellt. Dafür muss der
+Test-Worker einmalig deployt werden:
+
+```bash
+npx wrangler login
+npm run deploy:testing
+```
+
+Danach ist der Teststand erreichbar unter:
+
+**https://mendoor-testing.kimanhhang122.workers.dev**
+
+Der Test-Worker ist bewusst getrennt vom produktiven Worker `mendoor1`, damit
+das Testen den Live-Stand nicht überschreibt. Wenn dein Cloudflare-Account
+anders heißt, steht die endgültige URL in der Ausgabe von `wrangler deploy`.
+
+Alternativ kannst du den Worker lokal mit den produktionsnahen Bindings testen:
+
+```bash
+npm run dev:testing
+```
+
 ## Hinweis
 
 Kamera, OCR und KI-Assistenz benötigen beim lokalen Start zusätzlich
