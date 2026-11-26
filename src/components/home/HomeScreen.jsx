@@ -36,28 +36,34 @@ export function HomeScreen() {
   };
 
   return (
-    <div className="screen">
+    <div className="screen home-screen">
       <div className="scroll">
-        <HeroBanner />
+        <div className="home-layout">
+          <div className="home-hero">
+            <HeroBanner />
+          </div>
 
-        <ScannerBox onClick={openScanner} />
+          <div className="home-scan">
+            <ScannerBox onClick={openScanner} />
+          </div>
 
-        <section className="sec-block">
-          <h2 className="section-label">Kategorien</h2>
-          <CategoryChips />
-        </section>
+          <section className="sec-block home-cats">
+            <h2 className="section-label">Kategorien</h2>
+            <CategoryChips />
+          </section>
 
-        <section className="sec-block">
-          <h2 className="section-title">Zuletzt gescannt</h2>
-          <RecentScans items={recentScans} onOpen={() => navigate('result')} />
-        </section>
+          <section className="sec-block home-recent">
+            <h2 className="section-title">Zuletzt gescannt</h2>
+            <RecentScans items={recentScans} onOpen={() => navigate('result')} />
+          </section>
 
-        <section className="sec-block">
-          <h2 className="section-title">Inspiration</h2>
-          <InspirationRow items={INSPIRATION} onSelect={handleInspiration} />
-        </section>
+          <section className="sec-block home-insp">
+            <h2 className="section-title">Inspiration</h2>
+            <InspirationRow items={INSPIRATION} onSelect={handleInspiration} />
+          </section>
 
-        <div style={{ height: 'var(--gap)' }} />
+          <div className="home-spacer" />
+        </div>
       </div>
 
       <BottomNav active="home" onNavigate={handleNav} onScan={openScanner} />

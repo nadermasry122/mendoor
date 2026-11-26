@@ -12,6 +12,7 @@ export function InspirationRow({ items = [], onSelect }) {
           icon={item.icon}
           title={item.title}
           subtitle={item.meta}
+          description={item.summary}
           onClick={() => onSelect?.(item)}
         />
       ))}

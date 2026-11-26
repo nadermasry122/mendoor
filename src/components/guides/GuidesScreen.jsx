@@ -16,7 +16,7 @@ export function GuidesScreen() {
   const openGuide = (id) => navigate('guideDetail', { guideId: id });
 
   return (
-    <div className="screen">
+    <div className="screen guides-screen">
       <ScreenHeader
         onBack={() => navigate('result')}
         title="Repairguides"

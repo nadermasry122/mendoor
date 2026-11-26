@@ -9,7 +9,7 @@ import { OcrSheet } from './OcrSheet.jsx';
 import { DebugPanel } from './DebugPanel.jsx';
 
 export function ScannerScreen() {
-  const { navigate, openDevice, showToast } = useApp();
+  const { navigate, openDevice, showToast, recentScans } = useApp();
   const camera = useCamera();
   const { videoRef, error, ready, capabilities, torchOn, zoom } = camera;
 
@@ -106,6 +106,11 @@ export function ScannerScreen() {
   /* Manuelle Eingabe ist jederzeit erreichbar — auch ohne Kameraberechtigung. */
   const openManual = () => setSheet({ manual: true, raw: '', candidates: [] });
 
+  const openRecent = (item) => {
+    openDevice(item.name);
+    navigate('result');
+  };
+
   const onFlip = () => showToast(camera.flip());
   const onLens = async () => showToast(await camera.cycleLens());
   const onTorch = async () => {
@@ -115,14 +120,15 @@ export function ScannerScreen() {
 
   return (
     <div className="screen scanner-screen">
-      <video
-        ref={videoRef}
-        className="cam-video"
-        autoPlay
-        playsInline
-        muted
-        onClick={handleVideoTap}
-      />
+      <div className="cam-frame">
+        <video
+          ref={videoRef}
+          className="cam-video"
+          autoPlay
+          playsInline
+          muted
+          onClick={handleVideoTap}
+        />
 
       {/* Bühne: Rahmen + Hinweis, zentriert im verbleibenden Raum. Pointer-Events
           sind aus, damit Tippen weiterhin den Fokus auf das Video setzt. */}
@@ -221,6 +227,43 @@ export function ScannerScreen() {
           <p>{status}</p>
         </div>
       )}
+      </div>
+
+      <aside className="cam-side" aria-label="Scan-Hilfe">
+        <div className="cam-side__card">
+          <h2 className="cam-side__title">Typenschild scannen</h2>
+          <ul className="cam-side__list">
+            <li>Etikett vollständig in den Rahmen halten.</li>
+            <li>Gleichmäßig beleuchten, Spiegelungen vermeiden.</li>
+            <li>Abstand halten, bis der Text scharf ist.</li>
+          </ul>
+        </div>
+
+        <div className="cam-side__card">
+          <h2 className="cam-side__title">Zuletzt gescannt</h2>
+          {recentScans.length > 0 ? (
+            <div className="cam-side__recent">
+              {recentScans.map((item) => (
+                <button
+                  key={item.id}
+                  className="cam-side__recent-item"
+                  onClick={() => openRecent(item)}
+                >
+                  <span className="cam-side__recent-icon" aria-hidden="true">
+                    <Icon name={item.icon || 'smartphone'} size={16} />
+                  </span>
+                  <span className="cam-side__recent-body">
+                    <strong>{item.name}</strong>
+                    <span>{item.meta}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="cam-side__empty">Noch keine Scans. Das erste Gerät erscheint hier.</p>
+          )}
+        </div>
+      </aside>
 
       <OcrSheet
         open={Boolean(sheet)}

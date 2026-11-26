@@ -39,7 +39,7 @@ export function InspirationDetailScreen({ inspirationId }) {
   }
 
   return (
-    <div className="screen">
+    <div className="screen insp-detail-screen">
       <ScreenHeader
         onBack={() => navigate('home')}
         title={item.title}
@@ -48,87 +48,91 @@ export function InspirationDetailScreen({ inspirationId }) {
       />
 
       <div className="scroll">
-        <section className="detail-section insp-intro">
-          <span className="insp-intro__icon" aria-hidden="true">
-            <Icon name={item.icon} size={26} weight="light" />
-          </span>
-          <p>{item.summary}</p>
-        </section>
-
-        {item.needs?.length > 0 && (
-          <section className="detail-section">
-            <h2>Das brauchst du</h2>
-            <ul className="insp-list">
-              {item.needs.map((need) => (
-                <li key={need}>{need}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {item.steps?.length > 0 && (
-          <section className="detail-section">
-            <h2>So geht&apos;s ({item.steps.length} Schritte)</h2>
-            <div className="detail-steps">
-              {item.steps.map((step, idx) => (
-                <div className="step" key={step.title}>
-                  <span className="step__num">{idx + 1}</span>
-                  <div className="step__body">
-                    <strong className="step__title">{step.title}</strong>
-                    <div className="step__line">
-                      <span className="step__bullet">•</span>
-                      <span>{step.text}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {item.safety?.length > 0 && (
-          <section className="detail-section">
-            <div className="insp-notice">
-              <span className="insp-notice__icon" aria-hidden="true">
-                <Icon name="info" size={20} weight="bold" />
+        <div className="insp-detail-layout">
+          <div className="insp-detail-main">
+            <section className="detail-section insp-intro">
+              <span className="insp-intro__icon" aria-hidden="true">
+                <Icon name={item.icon} size={26} weight="light" />
               </span>
-              <div>
-                <h2>Sicherheit &amp; Recht</h2>
-                <ul className="insp-list insp-list--compact">
-                  {item.safety.map((hint) => (
-                    <li key={hint}>{hint}</li>
+              <p>{item.summary}</p>
+            </section>
+
+            {item.needs?.length > 0 && (
+              <section className="detail-section">
+                <h2>Das brauchst du</h2>
+                <ul className="insp-list">
+                  {item.needs.map((need) => (
+                    <li key={need}>{need}</li>
                   ))}
                 </ul>
-              </div>
-            </div>
-          </section>
-        )}
+              </section>
+            )}
 
-        {item.sources?.length > 0 && (
-          <section className="detail-section">
-            <h2>Quellen</h2>
-            <div className="insp-sources">
-              {item.sources.map((source) => (
-                <a
-                  key={source.url}
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Icon name="external" size={14} />
-                  <span>{source.label}</span>
-                </a>
-              ))}
-            </div>
-          </section>
-        )}
+            {item.steps?.length > 0 && (
+              <section className="detail-section">
+                <h2>So geht&apos;s ({item.steps.length} Schritte)</h2>
+                <div className="detail-steps">
+                  {item.steps.map((step, idx) => (
+                    <div className="step" key={step.title}>
+                      <span className="step__num">{idx + 1}</span>
+                      <div className="step__body">
+                        <strong className="step__title">{step.title}</strong>
+                        <div className="step__line">
+                          <span className="step__bullet">•</span>
+                          <span>{step.text}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
 
-        <p className="insp-note">
-          Kuratiert von mendooR · Stand 19.10.2026. Diese Seite ist ein Einstieg, keine
-          vollständige Reparaturanleitung.
-        </p>
+          <aside className="insp-detail-rail" aria-label="Sicherheit und Quellen">
+            {item.safety?.length > 0 && (
+              <section className="detail-section">
+                <div className="insp-notice">
+                  <span className="insp-notice__icon" aria-hidden="true">
+                    <Icon name="info" size={20} weight="bold" />
+                  </span>
+                  <div>
+                    <h2>Sicherheit &amp; Recht</h2>
+                    <ul className="insp-list insp-list--compact">
+                      {item.safety.map((hint) => (
+                        <li key={hint}>{hint}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            )}
 
-        <div style={{ height: 'var(--gap)' }} />
+            {item.sources?.length > 0 && (
+              <section className="detail-section">
+                <h2>Quellen</h2>
+                <div className="insp-sources">
+                  {item.sources.map((source) => (
+                    <a
+                      key={source.url}
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="external" size={14} />
+                      <span>{source.label}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <p className="insp-note">
+              Kuratiert von mendooR · Stand 19.10.2026. Diese Seite ist ein Einstieg, keine
+              vollständige Reparaturanleitung.
+            </p>
+          </aside>
+        </div>
       </div>
     </div>
   );
