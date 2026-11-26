@@ -68,7 +68,7 @@ function StepList({ steps, className = '' }) {
 }
 
 export function GuideDetailScreen({ guideId }) {
-  const { navigate } = useApp();
+  const { goBack } = useApp();
   const { status, data: guide, reload } = useAsyncData(() => fetchGuideDetail(guideId), [guideId]);
 
   const heroImage =
@@ -78,7 +78,7 @@ export function GuideDetailScreen({ guideId }) {
   return (
     <div className="screen guide-detail-screen">
       <ScreenHeader
-        onBack={() => navigate('guides')}
+        onBack={() => goBack('guides')}
         title={<FormattedText value={guide?.title || 'Anleitung'} links={false} />}
         subtitle="via iFixit"
       />

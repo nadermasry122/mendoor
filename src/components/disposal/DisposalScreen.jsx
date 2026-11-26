@@ -11,7 +11,7 @@ import { recyclingMapUrl, resaleSearchUrls } from '../../lib/disposal.js';
  * direkte Suchen zu Kleinanzeigen und zu verkauften eBay-Angeboten.
  */
 export function DisposalScreen() {
-  const { currentDevice, navigate } = useApp();
+  const { currentDevice, goBack } = useApp();
   const resale = resaleSearchUrls(currentDevice);
   const mapUrl = recyclingMapUrl();
 
@@ -22,7 +22,7 @@ export function DisposalScreen() {
   return (
     <div className="screen disposal-screen">
       <ScreenHeader
-        onBack={() => navigate('result')}
+        onBack={() => goBack('result')}
         title="Gerät kaputt?"
         subtitle={currentDevice}
         badge="Entsorgung"

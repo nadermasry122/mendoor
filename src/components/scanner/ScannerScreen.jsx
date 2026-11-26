@@ -9,7 +9,7 @@ import { OcrSheet } from './OcrSheet.jsx';
 import { DebugPanel } from './DebugPanel.jsx';
 
 export function ScannerScreen() {
-  const { navigate, openDevice, showToast, recentScans } = useApp();
+  const { navigate, goBack, openDevice, showToast, recentScans } = useApp();
   const camera = useCamera();
   const { videoRef, error, ready, capabilities, torchOn, zoom } = camera;
 
@@ -151,7 +151,7 @@ export function ScannerScreen() {
       )}
 
       <div className="cam-topbar">
-        <button className="icon-btn" onClick={() => navigate('home')} aria-label="Zurück">
+        <button className="icon-btn" onClick={() => goBack('home')} aria-label="Zurück">
           <Icon name="arrowLeft" size={18} weight="bold" />
         </button>
         <div className="cam-topbar__right">

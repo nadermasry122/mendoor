@@ -7,10 +7,10 @@ import { test, expect, DEVICE, gotoResult, openedLinks } from './fixtures.js';
  */
 
 test.describe('Ergebnis-Screen', () => {
-  test('Zurück führt zur Startseite', async ({ page }) => {
+  test('Zurück führt zum Scanner', async ({ page }) => {
     await gotoResult(page);
     await page.locator('.result-header .back-btn').click();
-    await expect(page.locator('.hero')).toBeVisible();
+    await expect(page.locator('.scanner-screen')).toBeVisible();
   });
 
   test('Menüzeilen ohne eigene Seite melden sich per Toast', async ({ page }) => {

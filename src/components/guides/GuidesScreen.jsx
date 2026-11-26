@@ -7,7 +7,7 @@ import { StateBox } from '../ui/StateBox.jsx';
 import { GuideCard } from './GuideCard.jsx';
 
 export function GuidesScreen() {
-  const { currentDevice, navigate } = useApp();
+  const { currentDevice, navigate, goBack } = useApp();
   const { status, data: guides, reload } = useAsyncData(
     () => searchGuidesForDevice(currentDevice),
     [currentDevice]
@@ -18,7 +18,7 @@ export function GuidesScreen() {
   return (
     <div className="screen guides-screen">
       <ScreenHeader
-        onBack={() => navigate('result')}
+        onBack={() => goBack('result')}
         title="Repairguides"
         subtitle={currentDevice}
         badge={status === 'ready' && guides.length > 0 ? 'iFixit' : null}

@@ -69,7 +69,8 @@ test.describe('Startseite', () => {
 
   test('„Zuletzt gescannt“ öffnet das Ergebnis', async ({ page }) => {
     await gotoResult(page, 'Dell Latitude 5420');
-    await page.locator('.result-header .back-btn').click();
+    await page.locator('.nav-btn', { hasText: 'Start' }).click();
+    await expect(page.locator('.hero')).toBeVisible();
     await expect(page.locator('.recent-item')).toHaveCount(1);
     await expect(page.locator('.recent-item')).toContainText('Dell Latitude 5420');
 

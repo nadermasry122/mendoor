@@ -12,7 +12,7 @@ import { ArchivePanel } from './ArchivePanel.jsx';
 import { WebSearchPanel } from './WebSearchPanel.jsx';
 
 export function ResultScreen() {
-  const { currentDevice, navigate, showToast } = useApp();
+  const { currentDevice, navigate, goBack, showToast } = useApp();
   // Immer nur ein Disclosure-Bereich zugleich geöffnet (Apple-HIG-Muster).
   const [openPanel, setOpenPanel] = useState(null);
   const toggle = (id) => setOpenPanel((cur) => (cur === id ? null : id));
@@ -25,7 +25,7 @@ export function ResultScreen() {
   return (
     <div className="screen result-screen">
       <header className="result-header">
-        <BackButton onClick={() => navigate('home')} />
+        <BackButton onClick={() => goBack('home')} />
         <div>
           <h1>mendooR</h1>
           <p>Aus alt mach neu – keine Wissenschaft</p>

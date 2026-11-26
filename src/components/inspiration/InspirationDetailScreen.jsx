@@ -13,13 +13,13 @@ import { StateBox } from '../ui/StateBox.jsx';
  * angezeigt wird.
  */
 export function InspirationDetailScreen({ inspirationId }) {
-  const { navigate } = useApp();
+  const { navigate, goBack } = useApp();
   const item = INSPIRATION.find((entry) => entry.id === inspirationId);
 
   if (!item) {
     return (
       <div className="screen">
-        <ScreenHeader onBack={() => navigate('home')} title="Inspiration" />
+        <ScreenHeader onBack={() => goBack('home')} title="Inspiration" />
         <div className="scroll">
           <StateBox
             icon="search"
@@ -41,7 +41,7 @@ export function InspirationDetailScreen({ inspirationId }) {
   return (
     <div className="screen insp-detail-screen">
       <ScreenHeader
-        onBack={() => navigate('home')}
+        onBack={() => goBack('home')}
         title={item.title}
         subtitle="Inspiration · Wiederverwendung"
         badge="Reuse"
