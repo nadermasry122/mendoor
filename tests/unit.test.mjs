@@ -118,3 +118,16 @@ assert.equal(detectDeviceVariant('ThinkPad T14 Gen 3', b2), null);
 assert.equal(detectDeviceVariant('ThinkPad T14', { sources: [] }), null);
 
 });
+
+test('Entsorgungs- und Wiederverkaufs-URLs', async () => {
+  const { buildRecyclingMapUrl, resaleSearchUrls } = await import('../src/lib/disposal.js');
+
+  assert.match(buildRecyclingMapUrl('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'), /^https:\/\/maps\.apple\.com\/\?q=Recyclinghof$/);
+  assert.match(buildRecyclingMapUrl('Mozilla/5.0 (Linux; Android 14)'), /^geo:0,0\?q=Recyclinghof$/);
+  assert.match(buildRecyclingMapUrl('Mozilla/5.0 (Windows NT 10.0)'), /google\.com\/maps\/search/);
+
+  const urls = resaleSearchUrls('Dell Latitude 5420');
+  assert.match(urls.kleinanzeigen, /kleinanzeigen\.de\/s-suchanfrage\.html\?keywords=Dell%20Latitude%205420/);
+  assert.match(urls.ebay, /ebay\.de\/sch\/i\.html\?_nkw=Dell%20Latitude%205420/);
+  assert.match(urls.ebay, /LH_Sold=1/);
+});

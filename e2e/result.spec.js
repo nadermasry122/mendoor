@@ -19,11 +19,40 @@ test.describe('Ergebnis-Screen', () => {
     for (const [title, toast] of [
       ['Einzelheiten', 'Technische Daten – coming soon'],
       ['Zusammensetzung', 'Materialdaten – coming soon'],
-      ['Gerät kaputt?', 'Recyclinghöfe in der Nähe – coming soon'],
     ]) {
       await page.locator('button.menu-item', { hasText: title }).click();
       await expect(page.locator('.toast[data-show="true"]')).toHaveText(toast);
     }
+  });
+
+  test('„Gerät kaputt?“ öffnet Entsorgung und Karten-App', async ({ page }) => {
+    await gotoResult(page);
+    await page.locator('button.menu-item', { hasText: 'Gerät kaputt?' }).click();
+
+    await expect(page.locator('.screen-header h1')).toHaveText('Gerät kaputt?');
+    await expect(page.locator('.disposal-map')).toContainText('Recyclinghof in der Nähe');
+    await expect(page.locator('.disposal-links a', { hasText: 'Kleinanzeigen' })).toHaveAttribute(
+      'href',
+      /kleinanzeigen\.de/
+    );
+    await expect(page.locator('.disposal-links a', { hasText: 'eBay' })).toHaveAttribute(
+      'href',
+      /ebay\.de/
+    );
+
+    await page.locator('.disposal-map').click();
+    const links = await openedLinks(page);
+    expect(
+      links.some(
+        (url) =>
+          url.includes('google.com/maps') ||
+          url.includes('maps.apple.com') ||
+          url.startsWith('geo:')
+      )
+    ).toBe(true);
+
+    await page.locator('.screen-header .back-btn').click();
+    await expect(page.locator('.product-card h2')).toBeVisible();
   });
 
   test('„Repairguides“ öffnet die Anleitungsliste', async ({ page }) => {

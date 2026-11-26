@@ -111,7 +111,7 @@ export function ResultScreen() {
                 icon="recycle"
                 title="Gerät kaputt?"
                 subtitle="Richtig recyceln oder neu verwenden"
-                onClick={() => showToast('Recyclinghöfe in der Nähe – coming soon')}
+                onClick={() => navigate('disposal')}
               />
             </div>
           </div>

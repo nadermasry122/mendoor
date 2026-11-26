@@ -7,6 +7,7 @@ import { ResultScreen } from './components/result/ResultScreen.jsx';
 import { GuidesScreen } from './components/guides/GuidesScreen.jsx';
 import { GuideDetailScreen } from './components/guides/GuideDetailScreen.jsx';
 import { InspirationDetailScreen } from './components/inspiration/InspirationDetailScreen.jsx';
+import { DisposalScreen } from './components/disposal/DisposalScreen.jsx';
 
 /*
  * App-Shell: Auf Mobil/Tablet übernimmt die Bottom-Nav die Navigation, ab
@@ -31,6 +32,7 @@ export function App() {
         {screen === 'inspirationDetail' && (
           <InspirationDetailScreen inspirationId={params.inspirationId} />
         )}
+        {screen === 'disposal' && <DisposalScreen />}
 
         <Toast message={toast} />
       </div>
