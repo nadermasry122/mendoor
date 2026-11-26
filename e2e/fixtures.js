@@ -326,13 +326,27 @@ export const test = base.extend({
       });
     });
 
-    await page.route('https://www.ifixit.com/api/2.0/guides/**', (route) =>
-      route.fulfill({
+    await page.route('https://www.ifixit.com/api/2.0/guides/**', (route) => {
+      /* Titel passend zur angefragten ID — so verhält sich der Mock wie die
+         echte API und die URL-Kanonisierung ist prüfbar. */
+      const id = Number((route.request().url().match(/guides\/(\d+)/) || [])[1]);
+      const titles = {
+        111: 'Dell Latitude 5420 Akku austauschen',
+        112: 'Dell Latitude 5420 Tastatur austauschen',
+      };
+      const base = guideDetailPayload();
+      const payload = {
+        ...base,
+        guideid: id || base.guideid,
+        title: titles[id] || base.title,
+        url: id ? `https://www.ifixit.com/Guide/${id}` : base.url,
+      };
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(guideDetailPayload()),
-      })
-    );
+        body: JSON.stringify(payload),
+      });
+    });
 
     await use(page);
   },
