@@ -8,14 +8,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run deploy:testing",
+    "deploy:testing": "npm run build && wrangler deploy --config wrangler.testing.jsonc",
+    "deploy:prod": "node scripts/guard-prod-deploy.mjs && npm run build && wrangler deploy",
+    "dev:testing": "wrangler dev --config wrangler.testing.jsonc",
     "test:unit": "node --test tests/unit.test.mjs",
     "test:worker": "node --test tests/worker.test.mjs",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:worker && npm run test:e2e",
-    "test:live": "npm run build && node tests/live.e2e.mjs",
-    "deploy:testing": "npm run build && wrangler deploy --config wrangler.testing.jsonc",
-    "dev:testing": "wrangler dev --config wrangler.testing.jsonc"
+    "test:live": "npm run build && node tests/live.e2e.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

@@ -128,23 +128,46 @@ npm run preview
 
 ## Live testen (Cloudflare)
 
-Der Branch wird beim Push **nicht automatisch** live gestellt. Dafür muss der
-Test-Worker einmalig deployt werden:
+**Arbeitsregel:** Alle Änderungen gehen zuerst und ausschließlich nach
+`mendoor-testing`. Der produktive Worker `mendoor1` bleibt unverändert,
+bis ein Stand bewusst freigegeben wird.
+
+Der Branch wird beim Push **nicht automatisch** live gestellt. Deploy auf den
+Test-Worker:
 
 ```bash
-npx wrangler login
-npm run deploy:testing
+npx wrangler login          # einmalig
+npm run deploy              # = deploy:testing
 ```
 
 Danach ist der Teststand erreichbar unter:
 
 **https://mendoor-testing.kimanhhang122.workers.dev**
 
-Der Test-Worker ist bewusst getrennt vom produktiven Worker `mendoor1`, damit
-das Testen den Live-Stand nicht überschreibt. Wenn dein Cloudflare-Account
-anders heißt, steht die endgültige URL in der Ausgabe von `wrangler deploy`.
+Produktion ist bewusst mit einer Sperre versehen — `npm run deploy:prod`
+bricht ohne ausdrückliche Bestätigung ab:
 
-Alternativ kannst du den Worker lokal mit den produktionsnahen Bindings testen:
+```bash
+CONFIRM_PROD_DEPLOY=1 npm run deploy:prod
+```
+
+### Stand der Worker
+
+| Worker | Zweck | Stand |
+| --- | --- | --- |
+| `mendoor-testing` | Teststand, alle neuen Änderungen | folgt `testing-merged` |
+| `mendoor1` | Produktion, eingefroren | Deploy vom 26.11. 21:20 (`21a3af4b`) |
+
+Hinweis: Der laufende Prod-Stand ist **nicht** aus einem Commit gebaut
+(kein Commit erzeugt denselben Bundle-Hash). Vor einem bewussten
+Prod-Deploy sollte deshalb entschieden werden, ob `52c07cf` (letzter
+Stand vor dem Deep-Link-Routing, ohne Gerätedetails) neu gebaut wird.
+Auf `mendoor1` gilt außerdem noch der bekannte Reload-Effekt: Ein Reload
+auf einer Unterseite landet auf `/`, weil der SPA-Fallback dort fehlt.
+
+Wenn dein Cloudflare-Account anders heißt, steht die endgültige URL in der
+Ausgabe von `wrangler deploy`. Den Worker lokal mit produktionsnahen
+Bindings testen:
 
 ```bash
 npm run dev:testing
