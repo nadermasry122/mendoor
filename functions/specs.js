@@ -182,13 +182,21 @@ async function fetchLabels(ids) {
   const unique = [...new Set(ids.filter(Boolean))].slice(0, 5);
   if (unique.length === 0) return {};
   try {
+    /* `mul` als neutrale Sprache mitnehmen: Manche Marken-Items haben
+       nur einen mehrsprachigen oder gar keinen de/en-Namen (z. B. der
+       Auftragsfertiger Foxconn). Fehlt alles, bleibt das Feld leer und
+       die Zeile entfällt in der UI. */
     const url =
-      `${WD_API}?action=wbgetentities&format=json&props=labels&languages=de|en` +
-      `&ids=${unique.map(encodeURIComponent).join('|')}`;
+      `${WD_API}?action=wbgetentities&format=json&props=labels&redirects=yes` +
+      `&languages=de|en|mul&ids=${unique.map(encodeURIComponent).join('|')}`;
     const data = await fetchJson(url);
     const out = {};
     for (const [id, entity] of Object.entries(data?.entities || {})) {
-      out[id] = entity?.labels?.de?.value || entity?.labels?.en?.value || '';
+      out[id] =
+        entity?.labels?.de?.value ||
+        entity?.labels?.en?.value ||
+        entity?.labels?.mul?.value ||
+        '';
     }
     return out;
   } catch {

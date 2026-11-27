@@ -71,11 +71,17 @@ export default {
  * Client-Routen wie /device/iphone-14-pro/repairguides sind echte Pfade
  * (ADR C11). Existiert dafür keine Datei, liefert der Worker die
  * index.html — sonst würden Deep-Links und Reloads mit 404 enden.
- * Echte Assets (JS, CSS, Bilder) und /api/* bleiben unberührt.
+ *
+ * Wichtig: Die Asset-Schicht antwortet auf unbekannte Pfade nicht
+ * zuverlässig mit 404, sondern teils mit einer Weiterleitung auf "/".
+ * Live beobachtet: /scanner → 307 → /, womit jeder Deep-Link und jedes
+ * Reload auf der Startseite landete. Deshalb gilt hier: nur ein echtes
+ * 2xx ist ein Asset-Treffer, alles andere bekommt die App-Shell.
  */
 async function serveAssetOrApp(request, url, env) {
   const response = await env.ASSETS.fetch(request);
-  if (response.status !== 404) return response;
+  if (response.ok) return response;
+
   if (request.method !== 'GET' && request.method !== 'HEAD') return response;
 
   const indexUrl = new URL('/index.html', url);
