@@ -70,3 +70,35 @@ test.describe('Progressives Layout', () => {
     expect(overflow).toBe(false);
   });
 });
+
+test.describe('Gerätedetails', () => {
+  test('Diagramm und Tabelle passen auf 390 px ohne Overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoResult(page);
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+
+    const info = await page.locator('.mat-donut').evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { width: rect.width, left: rect.left, right: rect.right };
+    });
+    expect(info.width).toBeGreaterThan(120);
+    expect(info.left).toBeGreaterThanOrEqual(0);
+    expect(info.right).toBeLessThanOrEqual(390);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(false);
+  });
+
+  test('Ab 768 px stehen Diagramm und Tabelle nebeneinander', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 1000 });
+    await gotoResult(page);
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+
+    const columns = await page
+      .locator('.mat-chart')
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(2);
+  });
+});

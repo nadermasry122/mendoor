@@ -10,6 +10,7 @@ const VISION_ENDPOINT = '/api/vision';
 const ARCHIVE_ENDPOINT = '/api/archive';
 const WEBSEARCH_ENDPOINT = '/api/websearch';
 const AI_ENDPOINT = '/api/ai';
+const SPECS_ENDPOINT = '/api/specs';
 
 /* Debug-Modus: ?debug=1 in der URL. */
 export const DEBUG_MODE =
@@ -70,6 +71,27 @@ export async function fetchGuideDetail(guideId) {
     guide = await resSrc.json();
   }
   return guide;
+}
+
+/* ── Gerätedaten (Wikidata, über Worker) ── */
+
+/* Kleiner In-Memory-Cache: Ergebnis-Screen und Detailseite fragen
+   dasselbe Gerät; der Worker cached zusätzlich 24 h. */
+const specsCache = new Map();
+
+export async function fetchDeviceSpecs(device) {
+  const key = String(device || '').trim().toLowerCase();
+  if (!key) return { query: '', found: false, specs: null };
+  if (specsCache.has(key)) return specsCache.get(key);
+
+  const res = await fetch(`${SPECS_ENDPOINT}?q=${encodeURIComponent(key)}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`Specs API ${res.status}`);
+
+  const data = await res.json();
+  specsCache.set(key, data);
+  return data;
 }
 
 /* ── Internet Archive (über Worker — CORS) ── */

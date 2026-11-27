@@ -87,6 +87,37 @@ export function guideDetailPayload() {
   };
 }
 
+export function specsPayload(device = DEVICE) {
+  /* Fixture bleibt plausibel: Smartphone-Maße für Smartphones,
+     Notebook-Maße für den Standardfall Dell Latitude 5420. */
+  const phone = /iphone|galaxy|pixel|fairphone/i.test(device);
+  return {
+    query: device,
+    found: true,
+    score: 1,
+    specs: {
+      qid: phone ? 'Q113800722' : 'Q106659576',
+      label: device,
+      description: phone ? 'smartphone by Apple' : 'business laptop model',
+      massG: phone ? 206 : 1520,
+      heightMm: phone ? 148 : 323,
+      widthMm: phone ? 72 : 220,
+      thicknessMm: phone ? 7.9 : 20,
+      releaseYear: phone ? 2022 : 2021,
+      manufacturer: phone ? 'Apple' : 'Dell',
+      wikidataUrl: phone
+        ? 'https://www.wikidata.org/wiki/Q113800722'
+        : 'https://www.wikidata.org/wiki/Q106659576',
+    },
+    candidates: [],
+  };
+}
+
+/* Ohne Wikidata-Treffer: die App muss dann auf Datenblatt/Klasse zurückfallen. */
+export function specsEmptyPayload(device = DEVICE) {
+  return { query: device, found: false, specs: null, candidates: [] };
+}
+
 export function archivePayload() {
   return {
     query: DEVICE,
@@ -212,6 +243,8 @@ export const test = base.extend({
       emptyGuides: false,
       emptyArchive: false,
       emptyWeb: false,
+      emptySpecs: false,
+      failSpecs: false,
       answer: () => answerPayload(),
     };
     page.mock = mock;
@@ -242,6 +275,24 @@ export const test = base.extend({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(visionPayload()),
+      });
+    });
+
+    await page.route('**/api/specs**', (route) => {
+      if (mock.failSpecs) {
+        return route.fulfill({
+          status: 502,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Wikidata error' }),
+        });
+      }
+      const device = new URL(route.request().url()).searchParams.get('q') || DEVICE;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          mock.emptySpecs ? specsEmptyPayload(device) : specsPayload(device)
+        ),
       });
     });
 

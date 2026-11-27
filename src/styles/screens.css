@@ -1819,3 +1819,455 @@
     padding: var(--sp-5) var(--pad) var(--sp-7);
   }
 }
+
+/* ══════════════════════════════════════
+   GERÄTEDETAILS (Daten + Materialien)
+   ══════════════════════════════════════ */
+.device-details-screen .screen-header {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.details-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 800px;
+  margin: 0 auto;
+  padding: var(--sp-4) var(--pad) var(--sp-7);
+}
+
+/* Kopfzahlen: Geräteklasse, Gewicht, Datenbasis */
+.details-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: var(--gap);
+}
+.details-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+}
+.details-fact span { font-size: var(--fs-xs); color: var(--c-muted); }
+.details-fact strong {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.25;
+  hyphens: auto;
+}
+
+.details-card {
+  padding: var(--sp-4);
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+  scroll-margin-top: var(--sp-3);
+}
+.details-card--muted { background: var(--c-elevated); box-shadow: none; }
+.details-card h2 { font-size: var(--fs-h3); font-weight: 700; }
+
+.details-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.details-lead {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-small);
+  color: var(--c-muted);
+  line-height: 1.5;
+}
+.details-lead strong { color: var(--c-text-2); }
+
+.details-subtitle {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+/* Datenqualität — immer sichtbar, damit keine Zahl ohne Einordnung steht */
+.details-quality {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 100px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--c-primary-dim);
+  color: var(--c-primary);
+}
+.details-quality--survey { background: var(--c-elevated); color: var(--c-text-2); }
+.details-quality--derived {
+  background: var(--c-accent-dim);
+  color: color-mix(in srgb, var(--c-accent) 80%, var(--c-text));
+}
+
+/* ── Ringdiagramm + Legende ── */
+.mat-chart {
+  display: grid;
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0 var(--sp-2);
+}
+.mat-donut {
+  position: relative;
+  width: 100%;
+  max-width: 188px;
+  margin: 0 auto;
+  aspect-ratio: 1;
+}
+.mat-donut__svg { display: block; width: 100%; height: 100%; }
+.mat-donut__track { stroke: var(--c-elevated); }
+.mat-donut__arc {
+  stroke: var(--tone);
+  transition: opacity 0.2s, stroke-width 0.2s;
+}
+.mat-donut__arc.is-dim { opacity: 0.3; }
+.mat-donut__arc.is-active { stroke-width: 24; }
+
+.mat-donut__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 30px;
+  text-align: center;
+  pointer-events: none;
+}
+.mat-donut__center strong {
+  font-size: clamp(15px, 4.2vw, 19px);
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+.mat-donut__center span {
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+  line-height: 1.25;
+}
+.mat-donut__center em {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.mat-legend {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mat-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--radius-xs);
+  text-align: left;
+  font-size: var(--fs-small);
+  color: var(--c-text-2);
+  transition: background 0.15s;
+}
+.mat-legend__item:hover,
+.mat-legend__item.is-active { background: var(--c-elevated); }
+.mat-legend__dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.mat-legend__label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mat-legend__value { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--c-text); }
+.mat-legend__flag {
+  padding: 1px 6px;
+  border-radius: 100px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--c-accent-dim);
+  color: color-mix(in srgb, var(--c-accent) 78%, var(--c-text));
+}
+
+/* Farbtöne für Segmente, Punkte und Tabellenmarker. Alle Töne sind
+   Mischungen der fünf Basisfarben (C10) — keine zusätzliche Palette. */
+.mat-tone-1 { --tone: var(--c-primary); }
+.mat-tone-2 { --tone: color-mix(in srgb, var(--c-primary) 52%, var(--c-surface)); }
+.mat-tone-3 { --tone: var(--c-accent); }
+.mat-tone-4 { --tone: color-mix(in srgb, var(--c-accent) 52%, var(--c-surface)); }
+.mat-tone-5 { --tone: color-mix(in srgb, var(--c-text) 55%, var(--c-surface)); }
+.mat-tone-6 { --tone: color-mix(in srgb, var(--c-muted) 42%, var(--c-surface)); }
+
+/* ── Tabelle ── */
+.mat-table {
+  width: 100%;
+  margin-top: var(--sp-3);
+  border-collapse: collapse;
+}
+.mat-table__caption {
+  padding-bottom: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+  text-align: left;
+}
+.mat-table thead th {
+  padding-bottom: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+  text-align: left;
+}
+.mat-table tbody tr { transition: background 0.15s; }
+.mat-table tbody tr.is-active { background: var(--c-primary-dim); }
+.mat-table th,
+.mat-table td {
+  padding: 9px 0;
+  border-top: 1px solid var(--c-border);
+  vertical-align: top;
+}
+.mat-table tbody th {
+  padding-right: var(--sp-2);
+  text-align: left;
+  font-weight: 600;
+}
+.mat-table tbody td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mat-table thead th:nth-child(2),
+.mat-table thead th:nth-child(3) { text-align: right; }
+.mat-table th small {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--c-muted);
+  line-height: 1.35;
+}
+.mat-table__name { display: inline-flex; align-items: center; gap: 7px; }
+.mat-table__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+/* ── Rohstoffe ── */
+.mat-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--sp-3);
+}
+.mat-chip {
+  padding: 5px 11px;
+  border-radius: 100px;
+  background: var(--c-primary-dim);
+  color: var(--c-primary);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.mat-elements {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--sp-2);
+}
+.mat-elements li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  background: var(--c-elevated);
+  font-size: var(--fs-small);
+}
+.mat-elements__sym { font-weight: 800; color: var(--c-primary); }
+.mat-elements__label { color: var(--c-text-2); }
+.mat-elements strong { font-variant-numeric: tabular-nums; }
+
+/* ── Typenschild, Quellen, Hinweise ── */
+.details-nameplate {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--sp-2);
+}
+.details-nameplate li {
+  padding: 6px 9px;
+  border-radius: var(--radius-xs);
+  background: var(--c-elevated);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.details-sources {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.details-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.details-sources a:hover { text-decoration: underline; }
+.details-sources small {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+
+.details-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-small);
+  color: var(--c-text-2);
+  line-height: 1.5;
+}
+.details-note svg { flex-shrink: 0; margin-top: 2px; color: var(--c-primary); }
+.details-note--muted { font-size: var(--fs-xs); color: var(--c-muted); }
+
+.details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.details-actions .btn { flex: 1 1 auto; }
+
+@media (min-width: 560px) {
+  .mat-chart {
+    grid-template-columns: 188px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--sp-5);
+  }
+  .mat-donut { margin: 0; }
+}
+
+@media (min-width: 768px) {
+  .details-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--sp-4);
+    padding: var(--sp-5) var(--pad) var(--sp-7);
+  }
+  .details-facts,
+  .details-actions,
+  .details-card--muted,
+  #materialien,
+  #technik { grid-column: 1 / -1; }
+  .details-actions .btn { flex: 0 1 auto; }
+}
+
+/* ── Technische Daten (Datenblatt + Wikidata) ── */
+.spec-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--sp-3);
+}
+.spec-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 9px 0;
+  border-top: 1px solid var(--c-border);
+}
+.spec-row:first-child { border-top: 0; }
+.spec-row dt {
+  flex-shrink: 0;
+  font-size: var(--fs-small);
+  color: var(--c-muted);
+}
+.spec-row dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  text-align: right;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.spec-src {
+  padding: 1px 6px;
+  border-radius: 100px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--c-elevated);
+  color: var(--c-muted);
+}
+.spec-src--datasheet { background: var(--c-primary-dim); color: var(--c-primary); }
+.spec-src--wikidata {
+  background: var(--c-accent-dim);
+  color: color-mix(in srgb, var(--c-accent) 78%, var(--c-text));
+}
+
+.mat-table__basis {
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-primary);
+}
+
+.spec-model {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 100px;
+  background: var(--c-elevated);
+  color: var(--c-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Auf schmalen Geräten zwei Kennzahlen pro Zeile; die dritte läuft
+   über die volle Breite, damit lange Werte nicht umbrechen. */
+@media (max-width: 430px) {
+  .details-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .details-facts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

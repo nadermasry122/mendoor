@@ -53,12 +53,71 @@ merken, kopieren und teilen:
 | `/device/iphone-14-pro/repairguides` | Anleitungsliste |
 | `/device/iphone-14-pro/repairguides/442528/display-tauschen` | Anleitung |
 | `/device/iphone-14-pro/disposal` | Entsorgung & Wiederverkauf |
+| `/device/iphone-14-pro/details` | Gerätedetails (Daten & Materialien) |
+| `/device/iphone-14-pro/materialien` | Gerätedetails, Sprung zur Materialzusammensetzung |
 | `/inspiration/dashcam` | Reuse-Idee |
 
 Maßgeblich ist immer die ID; der Text-Slug dahinter ist kosmetisch und wird
 beim Laden an den echten Titel angeglichen. Alte Hash-Links (`#/guide/111`)
 werden automatisch umgeschrieben. Der Worker liefert für unbekannte Pfade
 `index.html` aus (SPA-Fallback), damit Deep-Links und Reloads funktionieren.
+
+## Materialdaten (Zusammensetzung)
+
+Die Menüpunkte **Einzelheiten** und **Zusammensetzung** führen auf dieselbe
+Detailseite (`/device/<slug>/details` bzw. `…/materialien`). Dort stehen
+Ringdiagramm, Tabelle und Rohstoffliste der verbauten Materialien.
+
+Es gibt keine öffentliche API, die die Materialien eines beliebigen Geräts
+liefert. Die Seite baut die Bilanz deshalb aus drei Ebenen zusammen:
+
+| Ebene | Datei / Endpunkt | Inhalt |
+| --- | --- | --- |
+| **Geräteklasse** | `src/constants/materials.js` | Massenanteile je Klasse (Studie/Erhebung) |
+| **Gerätedaten** | `src/constants/devices.js` + `/api/specs` | Datenblatt (Display, Akku, SoC) und Wikidata (Masse, Maße, Jahr) |
+| **Bauteile** | `src/lib/specs.js` | Akku- und Displaymasse, berechnet aus den Gerätedaten |
+
+Datenqualität der Klassenanteile:
+
+| Qualität | Bedeutung | Quelle |
+| --- | --- | --- |
+| **Studiendaten** | Zerlegte Geräte der Klasse, peer-reviewed | Bruno, Sotera & Fiore 2022 (J Environ Manage 309:114677) |
+| **Branchenerhebung** | Durchschnitt einer Sammelgruppe | EAK/Umweltbundesamt Österreich 2022 (Zenodo, CC BY 4.0) |
+| **Übertrag** | Aus der Studienklasse übernommen | z. B. Tablet ← Smartphone |
+
+### Bauteil-Rechnung
+
+Akku und Display stecken in den Studien nur pauschal in „sonstiger
+Elektronik“. Für Modelle mit Datenblatt werden sie einzeln berechnet und
+von der Gesamtmasse abgezogen; die Klassenanteile verteilen sich auf die
+Restmasse. Jede Zeile trägt ihre Herkunft („berechnet“ oder Klassenwert).
+
+* Displayfläche: `d² · (w·h) / (w² + h²)` aus Diagonale und Auflösung
+* Akkumasse: `Wh / 245 Wh/kg` (12,38 Wh → ≈ 51 g)
+* Displaymasse: `Fläche · 0,28 g/cm²` (91 cm² → ≈ 26 g)
+
+Die Faktoren sind aus einem veröffentlichten Teardown kalibriert (ICT4S
+2016, doi:10.2991/ict4s-16.2016.15: 48 g Akku bei 11,8 Wh, 21 g Display bei
+74,5 cm²). Angezeigt werden Toleranzen von ±15 % (Akku) und ±20 %
+(Display) — es sind Rechenwerte, keine Messungen am gescannten Gerät.
+
+### Wikidata (`/api/specs`)
+
+Masse, Abmessungen, Erscheinungsjahr und Hersteller kommen live aus
+Wikidata (CC0) über `functions/specs.js`. Der Worker cached 24 h, bewertet
+die Treffer (Zahlen und Varianten wie *Pro Max* müssen passen) und gibt
+nur die benötigten Felder zurück. Der Client prüft zusätzlich
+(`specsMatchDevice`), ob der zurückgelieferte Name zum Gerät passt — sonst
+wird die Masse eines fremden Modells verworfen. Ohne Datenblatt bleibt es
+bei den Klassenwerten; die Seite sagt das sichtbar.
+
+Neue Modelle: Eintrag in `DEVICE_DATASHEETS` (`src/constants/devices.js`)
+mit `match`, `weightG`, `screen`, `battery` und Quelle ergänzen.
+
+Edelmetallmengen je Smartphone (Silber, Gold, Palladium, Neodym,
+Praseodym) stammen aus der Öko-Institut-Erhebung, zitiert in Szamałek &
+Galos 2016 (doi:10.1515/gospo-2016-0037); die Materialziele für das
+Recycling aus Cenci et al. 2024 (doi:10.1007/s10163-024-01896-9).
 
 ## Build
 

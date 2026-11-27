@@ -10,6 +10,8 @@
      /device/iphone-14-pro/repairguides             Anleitungsliste
      /device/iphone-14-pro/repairguides/442528/display-tauschen
      /device/iphone-14-pro/disposal                 Entsorgung
+     /device/iphone-14-pro/details                  Gerätedetails (Daten + Materialien)
+     /device/iphone-14-pro/materialien              Gerätedetails, Sprung zu den Materialien
      /inspiration/dashcam                           Reuse-Idee
 
    Zwei Regeln machen das stabil:
@@ -156,6 +158,10 @@ export function pathFor(screen, params = {}) {
       }`;
     case 'disposal':
       return `/device/${deviceSlug}/disposal`;
+    case 'details':
+      return `/device/${deviceSlug}/details`;
+    case 'materials':
+      return `/device/${deviceSlug}/materialien`;
     case 'inspirationDetail':
       return `/inspiration/${encodeURIComponent(params.inspirationId ?? '')}`;
     case 'home':
@@ -198,6 +204,8 @@ export function parsePath(pathname = '/') {
       };
     }
     if (third === 'disposal' && !fourth) return { screen: 'disposal', params: { deviceSlug } };
+    if (third === 'details' && !fourth) return { screen: 'details', params: { deviceSlug } };
+    if (third === 'materialien' && !fourth) return { screen: 'materials', params: { deviceSlug } };
   }
 
   return { screen: 'home', params: {} };

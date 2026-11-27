@@ -4,6 +4,7 @@
 
 import { searchArchiveItems, searchWebItems } from './sources.js';
 import { handleAi } from './ai.js';
+import { lookupDeviceSpecs } from './specs.js';
 import { CORS, json } from './http.js';
 
 export default {
@@ -53,6 +54,11 @@ export default {
     // ── RAG + Workers AI assistance (ADR D9) ──
     if (url.pathname === '/api/ai') {
       return handleAi(request, env);
+    }
+
+    // ── Wikidata-Gerätedaten (ADR D10, Stufe 2) ──
+    if (url.pathname === '/api/specs') {
+      return handleSpecs(request);
     }
 
     // ── Everything else → static files ──
@@ -230,6 +236,34 @@ async function handleVision(request, env) {
 }
 
 /* Helper: JSON-Antwort liegt in http.js (mit CORS-Headern). */
+
+/* ══════════════════════════════════════════════
+   /api/specs – technische Gerätedaten aus Wikidata
+
+   Warum Wikidata: offene, CC0-lizenzierte Strukturdaten mit Masse,
+   Abmessungen, Erscheinungsjahr und Hersteller. Kein Schlüssel, keine
+   Registrierung, keine Nutzungsgrenze für diesen Umfang. Der Worker
+   cached 24 h, damit wiederholte Scans desselben Geräts Wikidata nicht
+   belasten (die API bittet ausdrücklich um Zurückhaltung).
+
+   Query: /api/specs?q=iPhone+14+Pro
+   Antwort: { query, found, specs, candidates }
+   ══════════════════════════════════════════════ */
+async function handleSpecs(request) {
+  const url = new URL(request.url);
+  const q = (url.searchParams.get('q') || '').trim();
+
+  if (!q) {
+    return json({ error: 'Missing query parameter "q"' }, 400);
+  }
+
+  try {
+    const result = await lookupDeviceSpecs(q);
+    return json(result);
+  } catch (err) {
+    return json({ error: err.message || 'Wikidata error', query: q, found: false }, 502);
+  }
+}
 
 /* ══════════════════════════════════════════════
    /api/archive – searches the Internet Archive's

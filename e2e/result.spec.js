@@ -13,16 +13,102 @@ test.describe('Ergebnis-Screen', () => {
     await expect(page.locator('.scanner-screen')).toBeVisible();
   });
 
-  test('Menüzeilen ohne eigene Seite melden sich per Toast', async ({ page }) => {
+  test('Menüzeilen „Einzelheiten“ und „Zusammensetzung“ öffnen die Gerätedetails', async ({ page }) => {
     await gotoResult(page);
 
-    for (const [title, toast] of [
-      ['Einzelheiten', 'Technische Daten – coming soon'],
-      ['Zusammensetzung', 'Materialdaten – coming soon'],
-    ]) {
-      await page.locator('button.menu-item', { hasText: title }).click();
-      await expect(page.locator('.toast[data-show="true"]')).toHaveText(toast);
-    }
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
+    await expect(page.locator('.screen-header h1')).toHaveText('Gerätedetails');
+    await expect(page.locator('.details-fact')).toHaveCount(3);
+
+    await page.locator('.screen-header .back-btn').click();
+    await expect(page.locator('.product-card h2')).toBeVisible();
+
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    await expect(page.locator('.screen-header h1')).toHaveText('Gerätedetails');
+    await expect(page.locator('#materialien')).toBeVisible();
+  });
+
+  test('Materialzusammensetzung: Diagramm, Tabelle und Quellen', async ({ page }) => {
+    await gotoResult(page);
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+
+    const card = page.locator('#materialien');
+    await expect(card.locator('.mat-donut__arc')).toHaveCount(4);
+    await expect(card.locator('.mat-table tbody tr')).toHaveCount(4);
+    await expect(card.locator('.mat-table tbody tr').first()).toContainText('Eisenmetalle');
+    await expect(card.locator('.details-quality')).toHaveText('Branchenerhebung');
+
+    /* Auswahl über die Legende setzt die Mitte des Rings */
+    await card.locator('.mat-legend__item', { hasText: 'Kunststoffe' }).click();
+    await expect(card.locator('.mat-donut__center')).toContainText('Kunststoffe');
+    await expect(card.locator('.mat-table tbody tr.is-active')).toHaveCount(1);
+
+    await expect(page.locator('.details-sources a')).toHaveCount(1);
+    await expect(page.locator('.details-sources a')).toHaveAttribute('href', /doi\.org\/10\.5281/);
+  });
+
+  test('Technische Daten: Datenblatt und Wikidata getrennt gekennzeichnet', async ({ page }) => {
+    await gotoResult(page, 'iPhone 14 Pro');
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
+
+    const card = page.locator('#technik');
+    await expect(card.locator('.spec-row', { hasText: 'Display' })).toContainText('6,1″');
+    await expect(card.locator('.spec-row', { hasText: 'Akku' })).toContainText('3.200 mAh');
+    await expect(card.locator('.spec-row', { hasText: 'Prozessor' })).toContainText('A16 Bionic');
+
+    /* Quelle steht an jeder Zeile */
+    await expect(card.locator('.spec-row', { hasText: 'Display' }).locator('.spec-src')).toHaveText('Datenblatt');
+    await expect(card.locator('.spec-row', { hasText: 'Hersteller' }).locator('.spec-src')).toHaveText('Wikidata');
+
+    /* Wikidata-Link im Fuß der Karte */
+    await expect(card.locator('a[href*="wikidata.org"]')).toHaveCount(1);
+  });
+
+  test('Ohne Wikidata-Treffer bleibt die Seite vollständig', async ({ page }) => {
+    page.mock.emptySpecs = true;
+    await gotoResult(page, 'iPhone 14 Pro');
+
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
+
+    /* Datenblattwerte bleiben, Wikidata-Zeilen fehlen */
+    await expect(page.locator('#technik .spec-row', { hasText: 'Display' })).toBeVisible();
+    await expect(page.locator('#technik .spec-row', { hasText: 'Hersteller' })).toHaveCount(0);
+    await expect(page.locator('#materialien .mat-table tbody tr')).toHaveCount(6);
+  });
+
+  test('Wikidata-Fehler bricht die Details nicht ab', async ({ page }) => {
+    page.mock.failSpecs = true;
+    await gotoResult(page, 'iPhone 14 Pro');
+
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+
+    await expect(page.locator('#materialien')).toBeVisible();
+    await expect(page.locator('#materialien .mat-table tbody tr')).toHaveCount(6);
+    await expect(page.locator('.details-fact', { hasText: 'Gewicht' })).toContainText('206 g');
+  });
+
+  test('Smartphone: Studiendaten und Edelmetallmengen', async ({ page }) => {
+    await gotoResult(page, 'iPhone 14 Pro');
+
+    /* Kennzahlen auf dem Ergebnis-Screen stammen aus dem Materialprofil */
+    await expect(page.locator('.score-pill', { hasText: 'Metalle' })).toContainText(/\d+ %/);
+    await expect(page.locator('.score-pill', { hasText: 'Gewicht' })).toContainText('206 g');
+
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+
+    await expect(page.locator('#materialien .details-quality')).toHaveText('Studiendaten');
+
+    /* Akku und Display sind aus den Gerätedaten berechnet und stehen vorn */
+    const rows = page.locator('#materialien .mat-table tbody tr');
+    await expect(rows).toHaveCount(6);
+    await expect(rows.nth(0)).toContainText('Akku');
+    await expect(rows.nth(1)).toContainText('Display & Glas');
+    await expect(page.locator('.mat-table__basis')).toHaveCount(2);
+    await expect(page.locator('.mat-elements li')).toHaveCount(5);
+    await expect(page.locator('.mat-elements li', { hasText: 'Gold' })).toContainText('30 mg');
+
+    /* Gewicht aus Herstellerangabe, nicht aus dem Klassen-Durchschnitt */
+    await expect(page.locator('.details-fact', { hasText: 'Gewicht' })).toContainText('206 g');
   });
 
   test('„Gerät kaputt?“ öffnet Entsorgung und Karten-App', async ({ page }) => {

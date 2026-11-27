@@ -23,7 +23,7 @@ const AppContext = createContext(null);
  * ─────────────────────────────────────────────────────────────────────── */
 
 /* Screens, die ein Gerät im Pfad tragen. */
-const DEVICE_SCREENS = new Set(['result', 'guides', 'guideDetail', 'disposal']);
+const DEVICE_SCREENS = new Set(['result', 'guides', 'guideDetail', 'disposal', 'details', 'materials']);
 
 function usesDevice(screen) {
   return DEVICE_SCREENS.has(screen);

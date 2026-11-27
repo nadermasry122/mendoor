@@ -10,6 +10,8 @@ import { AiPanel } from './AiPanel.jsx';
 import { CommunityPanel } from './CommunityPanel.jsx';
 import { ArchivePanel } from './ArchivePanel.jsx';
 import { WebSearchPanel } from './WebSearchPanel.jsx';
+import { resolveMaterialProfile } from '../../lib/materials.js';
+import { useDeviceSpecs } from '../../hooks/useDeviceSpecs.js';
 
 export function ResultScreen() {
   const { currentDevice, navigate, goBack, showToast } = useApp();
@@ -21,6 +23,10 @@ export function ResultScreen() {
     if (target === 'home') navigate('home');
     else showToast('Profil – coming soon');
   };
+
+  const classProfile = resolveMaterialProfile(currentDevice);
+  const specs = useDeviceSpecs(currentDevice, classProfile.weightG);
+  const materialProfile = resolveMaterialProfile(currentDevice, specs);
 
   return (
     <div className="screen result-screen">
@@ -36,7 +42,7 @@ export function ResultScreen() {
         <div className="result-layout">
           <div className="result-overview">
             <ProductCard device={currentDevice} />
-            <ScoreRow />
+            <ScoreRow profile={materialProfile} />
           </div>
 
           <div className="result-main">
@@ -46,14 +52,14 @@ export function ResultScreen() {
               <MenuItem
                 icon="clipboard"
                 title="Einzelheiten"
-                subtitle="Technische Spezifikationen anzeigen"
-                onClick={() => showToast('Technische Daten – coming soon')}
+                subtitle="Technische Daten und Materialien"
+                onClick={() => navigate('details')}
               />
               <MenuItem
                 icon="flask"
                 title="Zusammensetzung"
                 subtitle="Verbaute Materialien & Rohstoffe"
-                onClick={() => showToast('Materialdaten – coming soon')}
+                onClick={() => navigate('materials')}
               />
               <MenuItem
                 icon="wrench"

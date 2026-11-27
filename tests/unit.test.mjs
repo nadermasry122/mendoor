@@ -164,6 +164,8 @@ test('URL-Routing: Slugs, Pfade und Rückweg', async () => {
   assert.equal(pathFor('result', { device: 'iPhone 14 Pro' }), '/device/iphone-14-pro');
   assert.equal(pathFor('guides', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/repairguides');
   assert.equal(pathFor('disposal', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/disposal');
+  assert.equal(pathFor('details', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/details');
+  assert.equal(pathFor('materials', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/materialien');
   assert.equal(pathFor('inspirationDetail', { inspirationId: 'dashcam' }), '/inspiration/dashcam');
 
   const guidePath = pathFor('guideDetail', {
@@ -195,6 +197,12 @@ test('URL-Routing: Slugs, Pfade und Rückweg', async () => {
   assert.deepEqual(parsePath('/device/iphone-14-pro/disposal'), {
     screen: 'disposal', params: { deviceSlug: 'iphone-14-pro' },
   });
+  assert.deepEqual(parsePath('/device/iphone-14-pro/details'), {
+    screen: 'details', params: { deviceSlug: 'iphone-14-pro' },
+  });
+  assert.deepEqual(parsePath('/device/iphone-14-pro/materialien'), {
+    screen: 'materials', params: { deviceSlug: 'iphone-14-pro' },
+  });
   assert.deepEqual(parsePath('/inspiration/dashcam'), {
     screen: 'inspirationDetail', params: { inspirationId: 'dashcam' },
   });
@@ -210,4 +218,203 @@ test('URL-Routing: Slugs, Pfade und Rückweg', async () => {
   assert.deepEqual(parseLegacyHash('#/result'), { screen: 'result', params: {} });
   assert.equal(parseLegacyHash(''), null);
   assert.equal(parseLegacyHash('#/unbekannt'), null);
+});
+
+test('Materialprofile: Klassenerkennung, Anteile, Mengen', async () => {
+  const {
+    detectProfileId, detectWeight, resolveMaterialProfile,
+    formatMass, formatNumber,
+  } = await import('../src/lib/materials.js');
+
+  /* Gerätename → Geräteklasse (erster Treffer gewinnt) */
+  assert.equal(detectProfileId('iPhone 14 Pro'), 'smartphone');
+  assert.equal(detectProfileId('Samsung Galaxy S21'), 'smartphone');
+  assert.equal(detectProfileId('Dell Latitude 5420'), 'laptop');
+  assert.equal(detectProfileId('Lenovo ThinkPad T14 Gen 3'), 'laptop');
+  assert.equal(detectProfileId('iPad Air'), 'tablet');
+  assert.equal(detectProfileId('Sony Bravia LED-TV'), 'screen');
+  assert.equal(detectProfileId('Bosch Kühlschrank Serie 6'), 'cooling');
+  assert.equal(detectProfileId('Miele Waschmaschine'), 'large');
+  assert.equal(detectProfileId('Philips LED-Lampe'), 'lamp');
+  assert.equal(detectProfileId('Sony WH-1000XM4'), 'small');
+  assert.equal(detectProfileId('Unbekanntes Ding'), 'generic');
+  assert.equal(detectProfileId(''), 'generic');
+
+  /* Anteile addieren sich immer auf genau 100 % */
+  for (const device of [
+    'iPhone 14 Pro', 'iPad Air', 'Dell Latitude 5420', 'Sony Bravia',
+    'Bosch Kühlschrank', 'Miele Waschmaschine', 'Philips Lampe', 'Unbekannt',
+  ]) {
+    const profile = resolveMaterialProfile(device);
+    const sum = profile.parts.reduce((acc, part) => acc + part.share, 0);
+    assert.equal(Math.round(sum * 10) / 10, 100, device);
+    assert.ok(profile.sources.length > 0, `${device} ohne Quelle`);
+    assert.ok(profile.parts.every((part) => part.tone >= 1 && part.tone <= 6));
+  }
+
+  /* Gewicht: Herstellerangabe schlägt Klassendurchschnitt */
+  assert.deepEqual(detectWeight('iPhone 14 Pro', 200), { grams: 206, exact: true });
+  assert.deepEqual(detectWeight('iPhone 99', 200), { grams: 200, exact: false });
+
+  const phone = resolveMaterialProfile('iPhone 14 Pro');
+  assert.equal(phone.quality, 'measured');
+  assert.equal(phone.weightG, 206);
+  assert.equal(phone.metalsShare, 25);
+  /* 25 % von 206 g = 51,5 g */
+  const metals = phone.parts.find((part) => part.key === 'nonFerrous');
+  assert.equal(Math.round(metals.grams * 10) / 10, 51.5);
+  assert.ok(phone.contains.includes('Gold'));
+  assert.equal(phone.elements.find((e) => e.symbol === 'Au').mg, 30);
+
+  /* Tablet überträgt die Smartphone-Anteile, behält eigenes Gewicht */
+  const tablet = resolveMaterialProfile('iPad Air');
+  assert.equal(tablet.quality, 'derived');
+  assert.equal(tablet.derivedFrom, 'Smartphone');
+  assert.equal(tablet.weightG, 480);
+
+  /* Unbekanntes Gerät: kein Studiendatum, aber vollständige Angaben */
+  const generic = resolveMaterialProfile('Irgendein Gerät 3000');
+  assert.equal(generic.quality, 'survey');
+  assert.equal(generic.elements.length, 0);
+
+  /* Formatierung */
+  assert.equal(formatMass(0.03), '30 mg');
+  assert.equal(formatMass(51.5), '52 g');
+  assert.equal(formatMass(2.06), '2,1 g');
+  assert.equal(formatMass(60000), '60,0 kg');
+  assert.equal(formatNumber(37.5, 1), '37,5');
+});
+
+test('Gerätedaten: Datenblatt, Wikidata-Abgleich, Bauteilmassen', async () => {
+  const {
+    buildDeviceSpecs, screenAreaCm2, batteryMassG, displayMassG, batteryWattHours,
+  } = await import('../src/lib/specs.js');
+  const { resolveMaterialProfile } = await import('../src/lib/materials.js');
+  const { scoreCandidate, extractSpecs, readQuantity } = await import('../functions/specs.js');
+
+  /* Fläche: 6,1″ 19,5:9 ≈ 91 cm² */
+  const area = screenAreaCm2(6.1, [2556, 1179]);
+  assert.ok(area > 89 && area < 93, String(area));
+  /* Diagonale allein reicht nicht: 19,5:9 hat bei gleicher Diagonale
+     weniger Fläche als 16:9 */
+  assert.ok(area < screenAreaCm2(6.1, [1920, 1080]));
+
+  /* Kalibrierung: 12,38 Wh → ca. 50 g, 91 cm² → ca. 26 g */
+  assert.equal(batteryWattHours({ mah: 3200 }), 12.32);
+  assert.equal(batteryWattHours({ wh: 12.38 }), 12.38);
+  assert.equal(Math.round(batteryMassG(12.38)), 51);
+  assert.equal(Math.round(displayMassG(area)), 26);
+
+  /* Datenblatt ohne Netz: alles außer Wikidata-Zeilen */
+  const phone = buildDeviceSpecs('iPhone 14 Pro', null, 200);
+  assert.equal(phone.weightG, 206);
+  assert.equal(phone.weightBasis, 'datasheet');
+  assert.equal(phone.batteryWh, 12.38);
+  assert.equal(Math.round(phone.components.battery.grams), 51);
+  assert.equal(Math.round(phone.components.display.grams), 26);
+  assert.ok(phone.rows.some((row) => row.key === 'display' && row.source === 'datasheet'));
+  assert.equal(phone.hasDeviceData, true);
+
+  /* Wikidata ergänzt, überschreibt aber keine Datenblattwerte */
+  const remote = {
+    found: true,
+    specs: {
+      qid: 'Q113800722', label: 'iPhone 14 Pro', description: 'smartphone',
+      massG: 206, heightMm: 148, widthMm: 72, thicknessMm: 7.9,
+      releaseYear: 2022, manufacturer: 'Apple',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q113800722',
+    },
+  };
+  const merged = buildDeviceSpecs('iPhone 14 Pro', remote, 200);
+  assert.equal(merged.weightBasis, 'datasheet');
+  assert.ok(merged.rows.some((row) => row.key === 'dimensions' && row.source === 'wikidata'));
+  assert.ok(merged.sources.some((source) => source.key === 'wikidata'));
+  assert.equal(merged.rows.find((row) => row.key === 'release').source, 'datasheet');
+
+  /* Gerät ohne Datenblatt: Masse aus Wikidata, keine Bauteile */
+  const laptopRemote = {
+    found: true,
+    specs: {
+      qid: 'Q106659576', label: 'Dell Latitude 5420', description: 'business laptop',
+      massG: 1520, heightMm: 323, widthMm: 220, thicknessMm: 20,
+      releaseYear: 2021, manufacturer: 'Dell',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q106659576',
+    },
+  };
+  const laptop = buildDeviceSpecs('Dell Latitude 5420', laptopRemote, 1500);
+  assert.equal(laptop.weightBasis, 'wikidata');
+  assert.equal(laptop.weightG, 1520);
+  assert.equal(laptop.components.battery, null);
+  assert.equal(laptop.components.display, null);
+
+  /* Ohne alles: Klassenstandard */
+  const bare = buildDeviceSpecs('Unbekanntes Gerät', null, 1200);
+  assert.equal(bare.weightBasis, 'class');
+  assert.equal(bare.hasDeviceData, false);
+
+  /* Bilanz mit Bauteilen: Summe 100 %, Akku und Display vorne */
+  const profile = resolveMaterialProfile('iPhone 14 Pro', merged);
+  assert.equal(profile.componentsUsed, true);
+  assert.equal(profile.weightG, 206);
+  assert.deepEqual(profile.parts.slice(0, 2).map((part) => part.key), ['battery', 'display']);
+  assert.equal(profile.parts[0].basis, 'device');
+  assert.equal(Math.round(profile.parts.reduce((acc, part) => acc + part.share, 0)), 100);
+  /* Restanteile bleiben in ihrer relativen Reihenfolge */
+  const rest = profile.parts.slice(2);
+  assert.deepEqual(rest.map((part) => part.key), ['plastic', 'nonFerrous', 'pcb', 'electronics']);
+  assert.ok(rest.every((part) => part.basis === 'class'));
+  /* 1,5 g Gold bleiben unabhängig von der Bilanz */
+  assert.equal(profile.elements.find((element) => element.symbol === 'Au').mg, 30);
+
+  /* Wikidata-Abgleich: Zahlen müssen passen, sonst kein Treffer */
+  assert.equal(scoreCandidate('Dell Latitude 5420', { label: 'Dell Latitude' }), 0);
+  assert.equal(scoreCandidate('Dell Latitude 5420', { label: 'Dell Latitude 5420' }), 1);
+  assert.equal(scoreCandidate('iPhone 14 Pro', { label: 'IPhone 14 Pro' }), 1);
+  assert.equal(scoreCandidate('iPhone 14 Pro Max', { label: 'IPhone 14 Pro' }), 0);
+
+  /* Einheiten: Gramm/Kilogramm, Millimeter/Zentimeter */
+  const grams = { mainsnak: { datavalue: { value: { amount: '+206', unit: 'http://www.wikidata.org/entity/Q41803' } } } };
+  const kilos = { mainsnak: { datavalue: { value: { amount: '+1.24', unit: 'http://www.wikidata.org/entity/Q11570' } } } };
+  const cm = { mainsnak: { datavalue: { value: { amount: '+7.85', unit: 'http://www.wikidata.org/entity/Q218593' } } } };
+  assert.equal(readQuantity(grams, 'g'), 206);
+  assert.equal(readQuantity(kilos, 'g'), 1240);
+  assert.equal(readQuantity(cm, 'mm'), 78.5);
+  assert.equal(readQuantity(grams, 'mm'), null);
+
+  const specs = extractSpecs({
+    id: 'Q1',
+    labels: { de: { value: 'Testgerät' } },
+    descriptions: {},
+    claims: {
+      P2067: [grams],
+      P2049: [cm],
+      P577: [{ mainsnak: { datavalue: { value: { time: '+2021-03-04T00:00:00Z' } } } }],
+    },
+  });
+  assert.equal(specs.massG, 206);
+  assert.equal(specs.widthMm, 79);
+  assert.equal(specs.releaseYear, 2021);
+  assert.equal(specs.label, 'Testgerät');
+});
+
+test('Gegenprobe: fremde Wikidata-Daten werden verworfen', async () => {
+  const { specsMatchDevice, buildDeviceSpecs } = await import('../src/lib/specs.js');
+
+  const iphone = {
+    qid: 'Q113800722',
+    label: 'iPhone 14 Pro',
+    description: 'smartphone by Apple',
+    massG: 206,
+    wikidataUrl: 'https://www.wikidata.org/wiki/Q113800722',
+  };
+  assert.equal(specsMatchDevice('iPhone 14 Pro', iphone), true);
+  assert.equal(specsMatchDevice('Dell Latitude 5420', iphone), false);
+  assert.equal(specsMatchDevice('iPhone 14 Pro Max', iphone), false);
+  assert.equal(specsMatchDevice('', iphone), false);
+
+  /* Ein falscher Treffer darf das Gewicht nicht überschreiben */
+  const laptop = buildDeviceSpecs('Dell Latitude 5420', { found: true, specs: iphone }, 1520);
+  assert.equal(laptop.weightBasis, 'class');
+  assert.equal(laptop.weightG, 1520);
+  assert.equal(laptop.rows.some((row) => row.key === 'manufacturer'), false);
 });

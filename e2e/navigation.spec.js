@@ -155,15 +155,16 @@ test.describe('Klick-Audit: Ergebnis', () => {
     await gotoResult(page);
     expect(path(page)).toBe(RESULT);
 
-    /* Toasts: keine Navigation */
-    for (const [title, toast] of [
-      ['Einzelheiten', 'Technische Daten – coming soon'],
-      ['Zusammensetzung', 'Materialdaten – coming soon'],
-    ]) {
-      await page.locator('button.menu-item', { hasText: title }).click();
-      await expect(page.locator('.toast[data-show="true"]')).toHaveText(toast);
-      expect(path(page)).toBe(RESULT);
-    }
+    /* Einzelheiten / Zusammensetzung → Gerätedetails als Unterpfad */
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
+    expect(path(page)).toBe(`${RESULT}/details`);
+    await page.locator('.screen-header .back-btn').click();
+    expect(path(page)).toBe(RESULT);
+
+    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    expect(path(page)).toBe(`${RESULT}/materialien`);
+    await page.locator('.screen-header .back-btn').click();
+    expect(path(page)).toBe(RESULT);
 
     /* Disclosures klappen auf, ohne die URL zu ändern */
     for (const title of ['Community & Foren', 'Anleitungen im Archiv', 'Web-Suche', 'Reparaturassistent']) {
@@ -338,6 +339,8 @@ test.describe('Deep-Link-Matrix', () => {
     [`${RESULT}/repairguides`, '.guides-screen'],
     [`${RESULT}/repairguides/111`, '.guide-detail-screen'],
     [`${RESULT}/disposal`, '.disposal-screen'],
+    [`${RESULT}/details`, '.device-details-screen'],
+    [`${RESULT}/materialien`, '.device-details-screen'],
     ['/inspiration/dashcam', '.insp-detail-screen'],
     ['/gibtsnicht', '.hero'],
     ['/device', '.hero'],
@@ -358,6 +361,10 @@ test.describe('Deep-Link-Matrix', () => {
       }
       if (url === `${RESULT}/disposal`) {
         await expect(page.locator('.screen-header')).toContainText(DEVICE);
+      }
+      if (url === `${RESULT}/details` || url === `${RESULT}/materialien`) {
+        await expect(page.locator('.screen-header')).toContainText(DEVICE);
+        await expect(page.locator('#materialien .mat-table')).toBeVisible();
       }
     });
   }
