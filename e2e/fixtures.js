@@ -118,6 +118,26 @@ export function specsEmptyPayload(device = DEVICE) {
   return { query: device, found: false, specs: null, candidates: [] };
 }
 
+/* Statusampel des Workers (functions/health.js). */
+export function healthPayload(overrides = {}) {
+  const up = () => ({ status: 'up', reason: null, latencyMs: 12 });
+  return {
+    version: 1,
+    checkedAt: new Date().toISOString(),
+    durationMs: 20,
+    cached: false,
+    features: {
+      guides: up(),
+      specs: up(),
+      archive: up(),
+      websearch: up(),
+      ai: up(),
+      vision: up(),
+      ...overrides,
+    },
+  };
+}
+
 export function archivePayload() {
   return {
     query: DEVICE,
@@ -245,6 +265,9 @@ export const test = base.extend({
       emptyWeb: false,
       emptySpecs: false,
       failSpecs: false,
+      failHealth: false,
+      health: {},
+      healthCalls: 0,
       answer: () => answerPayload(),
     };
     page.mock = mock;
@@ -261,6 +284,17 @@ export const test = base.extend({
     await page.route('**/api/ping', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) })
     );
+
+    /* Statusampel: standardmäßig alles grün, per mock.health steuerbar. */
+    await page.route('**/api/health**', (route) => {
+      mock.healthCalls += 1;
+      if (mock.failHealth) return route.abort('failed');
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(healthPayload(mock.health)),
+      });
+    });
 
     await page.route('**/api/vision**', async (route) => {
       mock.visionCalls += 1;

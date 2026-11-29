@@ -5,6 +5,7 @@
 import { searchArchiveItems, searchWebItems } from './sources.js';
 import { handleAi } from './ai.js';
 import { lookupDeviceSpecs } from './specs.js';
+import { handleHealth } from './health.js';
 import { CORS, json } from './http.js';
 
 export default {
@@ -61,6 +62,11 @@ export default {
       return handleSpecs(request);
     }
 
+    // ── Statusampel aller Remote-Quellen (FeatureMonitor) ──
+    if (url.pathname === '/api/health') {
+      return handleHealth(request, env, ctx);
+    }
+
     // ── Everything else → static files ──
     return serveAssetOrApp(request, url, env);
   }
@@ -77,15 +83,34 @@ export default {
  * Live beobachtet: /scanner → 307 → /, womit jeder Deep-Link und jedes
  * Reload auf der Startseite landete. Deshalb gilt hier: nur ein echtes
  * 2xx ist ein Asset-Treffer, alles andere bekommt die App-Shell.
+ *
+ * Ausnahme 304: Der Browser fragt zwischengespeicherte Dateien mit
+ * If-None-Match/If-Modified-Since erneut an (Assets sind auf
+ * `must-revalidate` gesetzt). Ein 304 ist ein Treffer — die Datei liegt
+ * bereits im Cache. Wird er als "Miss" behandelt, bekommt der Browser
+ * stattdessen HTML für ein Bild (bzw. eine Weiterleitung) und zeigt
+ * nur noch den Alt-Text. Genau das passierte beim Zurückkehren auf die
+ * Startseite: /hero.jpg → 304 → App-Shell.
  */
 async function serveAssetOrApp(request, url, env) {
   const response = await env.ASSETS.fetch(request);
-  if (response.ok) return response;
+  if (response.ok || response.status === 304) return response;
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return response;
 
-  const indexUrl = new URL('/index.html', url);
-  return env.ASSETS.fetch(new Request(indexUrl.toString(), request));
+  /* App-Shell immer als frischen 200-Treffer holen: `/` statt
+     `/index.html`, weil die Asset-Schicht /index.html auf / umleitet,
+     und ohne die bedingten Header des ursprünglichen Requests — sonst
+     beantwortet sie auch die Shell mit 304/307. */
+  const headers = new Headers(request.headers);
+  headers.delete('If-None-Match');
+  headers.delete('If-Modified-Since');
+
+  const shellUrl = new URL('/', url);
+  const shellRequest = new Request(shellUrl.toString(), { method: request.method, headers });
+  const shell = await env.ASSETS.fetch(shellRequest);
+
+  return shell.ok ? shell : response;
 }
 
 /* Legacy-MVP-Umschaltung: erkennt u. a. ?version=legacy, ?legacy=1,

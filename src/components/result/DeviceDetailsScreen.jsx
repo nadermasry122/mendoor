@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
+import { FeatureStatusDot } from '../ui/FeatureStatusDot.jsx';
 import { useDeviceSpecs } from '../../hooks/useDeviceSpecs.js';
 import { ScreenHeader } from '../ui/ScreenHeader.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -76,6 +77,7 @@ export function DeviceDetailsScreen({ focus = 'specs' }) {
         title="Gerätedetails"
         subtitle={currentDevice}
         badge="Material"
+        right={<FeatureStatusDot feature="specs" />}
       />
 
       <div className="scroll">

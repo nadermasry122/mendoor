@@ -140,19 +140,31 @@ assert.equal(detectDeviceVariant('ThinkPad T14', b2).suggestedDevice, 'Lenovo Th
 test('Worker: SPA-Fallback für Deep-Links', async () => {
   const worker = (await import('../functions/_worker.js')).default;
 
-  /* Nachbildung der Asset-Bindung: /index.html existiert, alles andere nicht. */
+  /* Nachbildung der Asset-Bindung inklusive der beiden Eigenheiten, die
+     live beobachtet wurden: unbekannte Pfade und /index.html antworten mit
+     einer Weiterleitung auf "/", und zwischengespeicherte Assets werden mit
+     304 beantwortet (Cache-Control: must-revalidate). */
+  const shellCalls = [];
   const env = {
     ASSETS: {
       async fetch(request) {
         const { pathname } = new URL(request.url);
-        if (pathname === '/' || pathname === '/index.html') {
+        if (pathname === '/') {
+          shellCalls.push(request.headers.get('if-none-match'));
           return new Response('<div id="root"></div>', {
             status: 200,
             headers: { 'Content-Type': 'text/html' },
           });
         }
+        if (pathname === '/index.html' || pathname === '/scanner') {
+          return new Response(null, { status: 307, headers: { Location: '/' } });
+        }
         if (pathname === '/assets/app.js') {
           return new Response('console.log(1)', { status: 200 });
+        }
+        if (pathname === '/hero.jpg') {
+          if (request.headers.get('if-none-match')) return new Response(null, { status: 304 });
+          return new Response('jpeg', { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
         }
         return new Response('not found', { status: 404 });
       },
@@ -160,7 +172,8 @@ test('Worker: SPA-Fallback für Deep-Links', async () => {
   };
 
   const ctx = {};
-  const get = (path) => worker.fetch(new Request(`https://mendoor.example${path}`), env, ctx);
+  const get = (path, headers) =>
+    worker.fetch(new Request(`https://mendoor.example${path}`, { headers }), env, ctx);
 
   // Client-Route ohne Datei → index.html (sonst 404 beim Teilen von Links)
   for (const path of [
@@ -173,10 +186,28 @@ test('Worker: SPA-Fallback für Deep-Links', async () => {
     assert.match(await res.text(), /id="root"/, path);
   }
 
+  // Asset-Schicht leitet auf / um → trotzdem die App-Shell mit 200 liefern
+  const redirected = await get('/scanner');
+  assert.equal(redirected.status, 200);
+  assert.match(await redirected.text(), /id="root"/);
+
+  // Bedingte Header des Original-Requests dürfen die Shell nicht treffen
+  const withConditionalHeaders = await get('/scanner', { 'If-None-Match': '"abc"' });
+  assert.equal(withConditionalHeaders.status, 200);
+  assert.match(await withConditionalHeaders.text(), /id="root"/);
+  assert.equal(shellCalls.at(-1), null);
+
   // Echte Assets bleiben unberührt
   const asset = await get('/assets/app.js');
   assert.equal(asset.status, 200);
   assert.equal(await asset.text(), 'console.log(1)');
+
+  /* Revalidierung eines Bildes: 304 ist ein Treffer und muss beim Browser
+     ankommen. Sonst ersetzt die App-Shell das Bild, und es bleibt nur der
+     Alt-Text (Startseite nach Rückkehr von der Produktseite). */
+  const revalidated = await get('/hero.jpg', { 'If-None-Match': '"etag"' });
+  assert.equal(revalidated.status, 304);
+  assert.equal(await revalidated.text(), '');
 
   // Health-Check bleibt beim Worker
   const ping = await get('/api/ping');

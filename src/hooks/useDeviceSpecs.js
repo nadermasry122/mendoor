@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { fetchDeviceSpecs } from '../lib/api.js';
 import { buildDeviceSpecs } from '../lib/specs.js';
 import { useAsyncData } from './useAsyncData.js';
+import { useServices } from '../context/ServicesContext.jsx';
 
 /*
  * Gerätedaten eines gescannten Geräts.
@@ -13,7 +13,8 @@ import { useAsyncData } from './useAsyncData.js';
  * fehlen nur die Wikidata-Zeilen.
  */
 export function useDeviceSpecs(device, classWeightG = 0) {
-  const { status, data } = useAsyncData(() => fetchDeviceSpecs(device), [device]);
+  const { specs } = useServices();
+  const { status, data } = useAsyncData(() => specs.get(device), [device]);
   const remote = status === 'ready' ? data : null;
 
   return useMemo(

@@ -1,4 +1,4 @@
-import { searchArchive } from '../../lib/api.js';
+import { useServices } from '../../context/ServicesContext.jsx';
 import { useAsyncData } from '../../hooks/useAsyncData.js';
 import { SkeletonCard } from '../ui/Skeleton.jsx';
 import { StateBox } from '../ui/StateBox.jsx';
@@ -7,10 +7,11 @@ import { FormattedText } from '../ui/FormattedText.jsx';
 
 /*
  * Internet-Archive-Panel. Lädt erst beim ersten Öffnen (`active`), um
- * unnötige Anfragen zu vermeiden.
+ * unnötige Anfragen zu vermeiden. Fehler bleiben in diesem Bereich.
  */
 export function ArchivePanel({ device, active }) {
-  const { status, data: items, reload } = useAsyncData(() => searchArchive(device), [device], active);
+  const { archive } = useServices();
+  const { status, data: items, reload } = useAsyncData(() => archive.search(device), [device], active);
 
   if (status === 'idle') return null;
 
@@ -47,13 +48,7 @@ export function ArchivePanel({ device, active }) {
         actions={
           <button
             className="btn btn--primary"
-            onClick={() =>
-              window.open(
-                `https://archive.org/search?query=${encodeURIComponent(device)}`,
-                '_blank',
-                'noopener'
-              )
-            }
+            onClick={() => window.open(archive.searchUrl(device), '_blank', 'noopener')}
           >
             Auf archive.org suchen
           </button>

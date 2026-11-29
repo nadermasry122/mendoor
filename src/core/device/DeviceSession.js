@@ -1,0 +1,113 @@
+import { Observable } from '../Observable.js';
+import { DEMO_DEVICE } from '../../constants/content.js';
+
+const MAX_RECENT = 5;
+const MAX_RAW_TEXT = 2000;
+const MAX_CANDIDATES = 8;
+
+/* ══════════════════════════════════════════════════════════════
+   DeviceSession — aktuelles Gerät und Scan-Historie
+   ──────────────────────────────────────────────────────────────
+   Hält den Gerätekontext (ADR D9): Name, bereinigter Typenschild-
+   Text und OCR-Vorschläge — bewusst nur im Speicher, damit keine
+   Seriennummern persistiert werden.
+
+   Drei Zugriffe mit klarer Semantik:
+     open(name, meta)     → neuer Scan (Historie ergänzen)
+     update(name)         → Korrektur (Historie ergänzen)
+     select(name)         → vorhandenen Eintrag öffnen (Historie unverändert)
+     adoptRouteName(name) → Name aus URL/History übernehmen (keine Historie)
+   ══════════════════════════════════════════════════════════════ */
+export class DeviceSession extends Observable {
+  #state;
+
+  constructor({ initialName = DEMO_DEVICE, defaultDevice = DEMO_DEVICE } = {}) {
+    super();
+    const name = String(initialName || defaultDevice).trim() || defaultDevice;
+    this.#state = {
+      name,
+      rawText: '',
+      candidates: [],
+      recentScans: [],
+    };
+  }
+
+  getSnapshot = () => this.#state;
+
+  get name() {
+    return this.#state.name;
+  }
+
+  get rawText() {
+    return this.#state.rawText;
+  }
+
+  get candidates() {
+    return this.#state.candidates;
+  }
+
+  get recentScans() {
+    return this.#state.recentScans;
+  }
+
+  open(name, meta = {}) {
+    const trimmed = this.#normalize(name);
+    if (!trimmed) return null;
+
+    this.#setState({
+      name: trimmed,
+      rawText: String(meta.rawText || '').slice(0, MAX_RAW_TEXT),
+      candidates: Array.isArray(meta.candidates) ? meta.candidates.slice(0, MAX_CANDIDATES) : [],
+      recentScans: this.#withEntry(trimmed, meta.label || 'Erkannt via Scan'),
+    });
+    return trimmed;
+  }
+
+  update(name) {
+    const trimmed = this.#normalize(name);
+    if (!trimmed) return null;
+
+    this.#setState({
+      ...this.#state,
+      name: trimmed,
+      recentScans: this.#withEntry(trimmed, 'Korrigiert'),
+    });
+    return trimmed;
+  }
+
+  /* Vorhandenen Eintrag öffnen: Name und Kontext wechseln, Liste bleibt. */
+  select(name) {
+    const trimmed = this.#normalize(name);
+    if (!trimmed) return null;
+    this.#setState({ ...this.#state, name: trimmed });
+    return trimmed;
+  }
+
+  /* Route/History hat Vorrang: Name übernehmen, Typenschild-Kontext behalten. */
+  adoptRouteName(name) {
+    const trimmed = this.#normalize(name);
+    if (!trimmed || trimmed === this.#state.name) return null;
+    this.#setState({ ...this.#state, name: trimmed });
+    return trimmed;
+  }
+
+  #setState(next) {
+    this.#state = Object.freeze(next);
+    this.emit(this.#state);
+  }
+
+  #normalize(name) {
+    return String(name || '').trim();
+  }
+
+  #withEntry(name, label) {
+    const entry = {
+      id: `${name}-${Date.now()}`,
+      name,
+      icon: 'smartphone',
+      meta: label,
+    };
+    const withoutDupe = this.#state.recentScans.filter((item) => item.name !== name);
+    return [entry, ...withoutDupe].slice(0, MAX_RECENT);
+  }
+}

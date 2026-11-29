@@ -8,9 +8,22 @@ import { RecentScans } from './RecentScans.jsx';
 import { InspirationRow } from './InspirationRow.jsx';
 
 export function HomeScreen() {
-  const { navigate, recentScans, showToast } = useApp();
+  const { navigate, selectRecent, recentScans, showToast } = useApp();
 
   const openScanner = () => navigate('scanner');
+
+  /*
+   * Ein Eintrag aus „Zuletzt gescannt“ muss das *angeklickte* Gerät
+   * öffnen. `navigate('result')` allein behält den globalen Gerätekontext
+   * (das zuletzt gescannte Gerät) und zeigt deshalb immer dieses an.
+   * `selectRecent` setzt den Gerätenamen, ohne die Historie umzusortieren;
+   * die Navigation schreibt den passenden Slug in die URL.
+   */
+  const handleOpenRecent = (item) => {
+    if (!item?.name) return;
+    selectRecent(item.name);
+    navigate('result');
+  };
 
   const handleNav = (target) => {
     if (target === 'home') navigate('home');
@@ -54,7 +67,7 @@ export function HomeScreen() {
 
           <section className="sec-block home-recent">
             <h2 className="section-title">Zuletzt gescannt</h2>
-            <RecentScans items={recentScans} onOpen={() => navigate('result')} />
+            <RecentScans items={recentScans} onOpen={handleOpenRecent} />
           </section>
 
           <section className="sec-block home-insp">

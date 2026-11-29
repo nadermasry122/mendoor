@@ -1,0 +1,369 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { FeatureStatusStore } from '../src/core/FeatureStatusStore.js';
+import { FeatureState, FeatureStatus, UNKNOWN_STATUS } from '../src/core/FeatureStatus.js';
+import { FeatureError, ErrorCode } from '../src/core/FeatureError.js';
+import { HttpClient } from '../src/core/HttpClient.js';
+import { RemoteService } from '../src/core/services/BaseService.js';
+import { FeatureMonitor } from '../src/core/features/FeatureMonitor.js';
+import { FeatureRegistry } from '../src/core/features/FeatureRegistry.js';
+import { NavigationService } from '../src/core/navigation/NavigationService.js';
+import { DeviceSession } from '../src/core/device/DeviceSession.js';
+import { ToastService } from '../src/core/ToastService.js';
+
+/* ── Testfenster: echtes History-/Popstate-Verhalten ohne Browser ── */
+class FakeWindow {
+  constructor(pathname = '/', { search = '', hash = '', state = null } = {}) {
+    this.location = { pathname, search, hash };
+    this.listeners = new Map();
+    this.history = {
+      state,
+      pushCalls: 0,
+      replaceCalls: 0,
+      backCalls: 0,
+      pushState: (next, _title, url) => {
+        this.history.pushCalls += 1;
+        this.history.state = next;
+        this.#applyUrl(url);
+      },
+      replaceState: (next, _title, url) => {
+        this.history.replaceCalls += 1;
+        this.history.state = next;
+        if (url) this.#applyUrl(url);
+      },
+      back: () => {
+        this.history.backCalls += 1;
+      },
+    };
+  }
+
+  addEventListener(type, listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type).add(listener);
+  }
+
+  removeEventListener(type, listener) {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  pop(state) {
+    this.history.state = state;
+    for (const listener of this.listeners.get('popstate') || []) listener({ state });
+  }
+
+  #applyUrl(url) {
+    const [path, query = ''] = String(url).split('?');
+    this.location.pathname = path || '/';
+    this.location.search = query ? `?${query}` : '';
+  }
+}
+
+const DEFINITIONS = [
+  { id: 'local', label: 'Lokal', local: true },
+  { id: 'remote', label: 'Remote' },
+  { id: 'second', label: 'Zweiter Remote' },
+];
+
+test('FeatureStatusStore: Startzustand, Übergänge, Bericht, Reset', () => {
+  const store = new FeatureStatusStore(DEFINITIONS);
+  const changes = [];
+  const unsubscribe = store.subscribe((snapshot) => changes.push(snapshot));
+
+  // Lokal startet grün, Remote grau.
+  assert.equal(store.get('local').status, FeatureState.UP);
+  assert.equal(store.get('remote').status, FeatureState.UNKNOWN);
+  assert.equal(store.get('unbekannt'), UNKNOWN_STATUS);
+  assert.equal(store.get('unbekannt'), store.get('unbekannt'), 'unbekannte ID muss stabil bleiben');
+  assert.equal(store.summary().up, 1);
+  assert.equal(store.summary().unknown, 2);
+
+  // Identische Zustände lösen kein Rendern aus.
+  const snapshot = store.getSnapshot();
+  assert.equal(store.set('remote', FeatureStatus.unknown()), false);
+  assert.equal(store.getSnapshot(), snapshot);
+
+  // Prüfung → grün/rot.
+  store.markChecking(['remote', 'second']);
+  assert.equal(store.get('remote').status, FeatureState.CHECKING);
+  assert.equal(store.get('local').status, FeatureState.UP, 'lokale Dienste werden nie geprüft');
+
+  store.applyReport({
+    features: {
+      remote: { status: 'up', latencyMs: 12, checkedAt: 1000 },
+      second: { status: 'down', reason: 'HTTP 503', latencyMs: 40, checkedAt: 1000 },
+      unbekannt: { status: 'up' },
+    },
+  });
+  assert.equal(store.get('remote').status, FeatureState.UP);
+  assert.equal(store.get('remote').checkedAt, 1000);
+  assert.equal(store.get('second').status, FeatureState.DOWN);
+  assert.equal(store.get('second').reason, 'HTTP 503');
+  assert.equal(store.summary().up, 2);
+  assert.equal(store.summary().down, 1);
+  assert.ok(changes.length > 0);
+
+  store.reset();
+  assert.equal(store.get('remote').status, FeatureState.UNKNOWN);
+  assert.equal(store.get('local').status, FeatureState.UP);
+
+  unsubscribe();
+  assert.equal(store.listenerCount, 0);
+});
+
+test('HttpClient: Erfolg, HTTP-Fehler, Abbruch und ungültiges JSON', async () => {
+  const okClient = new HttpClient({
+    fetchImpl: async () => new Response(JSON.stringify({ found: true }), { status: 200 }),
+  });
+  assert.deepEqual(await okClient.getJson('/api/test'), { found: true });
+
+  const httpClient = new HttpClient({
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ error: 'Zu viele Anfragen', code: 'RATE_LIMITED' }), {
+        status: 429,
+      }),
+  });
+  await assert.rejects(httpClient.getJson('/api/test'), (error) => {
+    assert.ok(error instanceof FeatureError);
+    assert.equal(error.code, 'RATE_LIMITED', 'Server-Code bleibt erhalten');
+    assert.equal(error.httpStatus, 429);
+    assert.equal(error.reason, 'Anfrage-Limit erreicht');
+    return true;
+  });
+
+  const brokenClient = new HttpClient({
+    fetchImpl: async () => new Response('<html>', { status: 200 }),
+  });
+  await assert.rejects(brokenClient.getJson('/api/test'), (error) => {
+    assert.equal(error.code, ErrorCode.INVALID_RESPONSE);
+    return true;
+  });
+
+  const networkClient = new HttpClient({
+    fetchImpl: async () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  await assert.rejects(networkClient.getJson('/api/test'), (error) => {
+    assert.equal(error.code, ErrorCode.NETWORK);
+    assert.equal(error.reason, 'Netzwerk nicht erreichbar');
+    return true;
+  });
+
+  const timeoutClient = new HttpClient({
+    timeoutMs: 5,
+    fetchImpl: (url, init) =>
+      new Promise((resolve, reject) => {
+        init.signal.addEventListener('abort', () => {
+          const abort = new Error('aborted');
+          abort.name = 'AbortError';
+          reject(abort);
+        });
+      }),
+  });
+  await assert.rejects(timeoutClient.getJson('/api/test'), (error) => {
+    assert.equal(error.code, ErrorCode.TIMEOUT);
+    assert.equal(error.reason, 'Zeitüberschreitung');
+    return true;
+  });
+});
+
+test('RemoteService: Status folgt dem Lauf (checking → up/down)', async () => {
+  const status = new FeatureStatusStore([{ id: 'demo', label: 'Demo' }]);
+  const service = new RemoteService({ id: 'demo', label: 'Demo', status, http: new HttpClient() });
+
+  const result = await service.run('Test', async () => 'ok');
+  assert.equal(result, 'ok');
+  assert.equal(status.get('demo').status, FeatureState.UP);
+
+  await assert.rejects(
+    service.run('Test', async () => {
+      throw new FeatureError('kaputt', { code: ErrorCode.HTTP_ERROR, httpStatus: 503 });
+    }),
+    (error) => {
+      assert.equal(error.featureId, 'demo');
+      assert.equal(error.operation, 'Test');
+      return true;
+    }
+  );
+  assert.equal(status.get('demo').status, FeatureState.DOWN);
+  assert.equal(status.get('demo').reason, 'HTTP 503');
+});
+
+test('FeatureMonitor: Bericht, Worker-Ausfall und fehlende Statusroute', async () => {
+  const registry = new FeatureRegistry([
+    { id: 'guides', label: 'iFixit', local: false },
+    { id: 'specs', label: 'Wikidata', local: false },
+    { id: 'community', label: 'Community', local: true },
+  ]);
+
+  const makeMonitor = (healthCheck, guidesPing = async () => ({ latencyMs: 9 })) => {
+    const status = new FeatureStatusStore(registry.list());
+    const services = {
+      health: { check: healthCheck },
+      guides: { ping: guidesPing },
+    };
+    return { status, monitor: new FeatureMonitor({ registry, status, services }) };
+  };
+
+  // 1) Bericht wird übernommen.
+  {
+    const { status, monitor } = makeMonitor(async () => ({
+      features: {
+        guides: { status: 'up', latencyMs: 20 },
+        specs: { status: 'down', reason: 'HTTP 503' },
+      },
+    }));
+    await monitor.probe('Dell');
+    assert.equal(status.get('guides').status, FeatureState.UP);
+    assert.equal(status.get('specs').status, FeatureState.DOWN);
+    assert.equal(status.get('community').status, FeatureState.UP);
+  }
+
+  // 2) Worker nicht erreichbar: iFixit direkt prüfen, Worker-Dienste rot.
+  {
+    const { status, monitor } = makeMonitor(async () => {
+      throw new FeatureError('offline', { code: ErrorCode.NETWORK });
+    });
+    await monitor.probe('Dell');
+    assert.equal(status.get('guides').status, FeatureState.UP);
+    assert.equal(status.get('specs').status, FeatureState.DOWN);
+    assert.equal(status.get('specs').reason, 'Worker nicht erreichbar');
+  }
+
+  // 3) Statusroute fehlt (404): grau statt falschem Rot.
+  {
+    const { status, monitor } = makeMonitor(async () => {
+      throw new FeatureError('nicht gefunden', { code: ErrorCode.HTTP_ERROR, httpStatus: 404 });
+    });
+    await monitor.probe('Dell');
+    assert.equal(status.get('specs').status, FeatureState.UNKNOWN);
+    assert.equal(status.get('specs').reason, 'Statusabfrage nicht verfügbar');
+  }
+
+  // 4) Auch iFixit kann ausfallen.
+  {
+    const { status, monitor } = makeMonitor(
+      async () => {
+        throw new FeatureError('offline', { code: ErrorCode.NETWORK });
+      },
+      async () => {
+        throw new FeatureError('offline', { code: ErrorCode.NETWORK });
+      }
+    );
+    await monitor.probe('Dell');
+    assert.equal(status.get('guides').status, FeatureState.DOWN);
+  }
+});
+
+test('NavigationService: Pfade, Gerätename, History und Kanonisierung', () => {
+  const win = new FakeWindow('/');
+  const nav = new NavigationService({ window: win });
+
+  assert.equal(nav.screen, 'home');
+  assert.equal(nav.params.deviceSlug, undefined);
+
+  nav.navigate('result', { device: 'Dell Latitude 5420' });
+  assert.equal(win.location.pathname, '/device/dell-latitude-5420');
+  assert.equal(nav.screen, 'result');
+  assert.equal(nav.params.deviceSlug, 'dell-latitude-5420');
+  assert.equal(nav.deviceName, 'Dell Latitude 5420');
+  assert.equal(win.history.pushCalls, 1);
+
+  // Doppeltes Ziel erzeugt keinen neuen Eintrag.
+  nav.navigate('result');
+  assert.equal(win.history.pushCalls, 1);
+
+  // Gerätename aus der Sitzung (z. B. neuer Scan) steuert den nächsten Slug.
+  nav.setDeviceName('iPhone 14 Pro');
+  nav.navigate('guides');
+  assert.equal(win.location.pathname, '/device/iphone-14-pro/repairguides');
+
+  // Guide-Detail + Kanonisierung des Text-Slugs.
+  nav.navigate('guideDetail', { guideId: 111 });
+  nav.canonicalizeGuide('iPhone 14 Pro Akku austauschen');
+  assert.equal(win.location.pathname, '/device/iphone-14-pro/repairguides/111/akku-austauschen');
+  assert.equal(nav.params.guideSlug, 'akku-austauschen');
+
+  // Zurück mit vorhandener History nutzt den Browser-Verlauf.
+  nav.goBack('home');
+  assert.equal(win.history.backCalls, 1);
+
+  // Popstate übernimmt den Gerätenamen aus dem history.state.
+  win.pop({
+    __mendooR: true,
+    screen: 'result',
+    params: { deviceSlug: 'pixel-7' },
+    depth: 2,
+    deviceName: 'Google Pixel 7',
+  });
+  assert.equal(nav.screen, 'result');
+  assert.equal(nav.deviceName, 'Google Pixel 7');
+  assert.equal(nav.params.deviceSlug, 'pixel-7');
+
+  nav.destroy();
+  assert.equal(win.listeners.get('popstate').size, 0);
+});
+
+test('NavigationService: Deep-Link ohne History fällt per replace auf Home zurück', () => {
+  const win = new FakeWindow('/device/iphone-14-pro');
+  const nav = new NavigationService({ window: win });
+
+  assert.equal(nav.screen, 'result');
+  assert.equal(nav.deviceName, 'iPhone 14 Pro');
+  assert.equal(win.history.state.depth, 0);
+
+  nav.goBack('home');
+  assert.equal(win.history.backCalls, 0);
+  assert.equal(nav.screen, 'home');
+  assert.equal(win.location.pathname, '/');
+  assert.equal(win.history.state.depth, 0);
+});
+
+test('DeviceSession: open/update/select und Scan-Historie', () => {
+  const session = new DeviceSession({ initialName: 'Startgerät' });
+  const snapshots = [];
+  session.subscribe((snapshot) => snapshots.push(snapshot));
+
+  session.open('Dell Latitude 5420', { rawText: 'Service Tag ABC', candidates: ['Dell'] });
+  assert.equal(session.name, 'Dell Latitude 5420');
+  assert.equal(session.rawText, 'Service Tag ABC');
+  assert.equal(session.recentScans.length, 1);
+  assert.equal(session.recentScans[0].meta, 'Erkannt via Scan');
+
+  // Duplikate wandern nach oben statt doppelt zu erscheinen.
+  session.open('iPhone 14 Pro');
+  session.open('Dell Latitude 5420');
+  assert.equal(session.recentScans.length, 2);
+  assert.equal(session.recentScans[0].name, 'Dell Latitude 5420');
+
+  // Vorhandenen Eintrag öffnen: keine neue Historie, kein Reorder.
+  const order = session.recentScans.map((entry) => entry.id);
+  session.select('iPhone 14 Pro');
+  assert.equal(session.name, 'iPhone 14 Pro');
+  assert.deepEqual(session.recentScans.map((entry) => entry.id), order);
+
+  // Korrektur ergänzt die Historie.
+  session.update('Google Pixel 7');
+  assert.equal(session.name, 'Google Pixel 7');
+  assert.equal(session.recentScans[0].meta, 'Korrigiert');
+
+  // Route übernimmt den Namen, ohne die Typenschild-Daten zu verlieren.
+  session.adoptRouteName('Fairphone 5');
+  assert.equal(session.name, 'Fairphone 5');
+  assert.ok(snapshots.length >= 5);
+});
+
+test('ToastService: Anzeige, Ablauf und Aufräumen', async () => {
+  const toast = new ToastService({ durationMs: 10 });
+  assert.equal(toast.getSnapshot(), null);
+
+  toast.show('Hallo');
+  assert.equal(toast.getSnapshot(), 'Hallo');
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(toast.getSnapshot(), null);
+
+  toast.show('Nochmal');
+  toast.destroy();
+  assert.equal(toast.getSnapshot(), 'Nochmal');
+});

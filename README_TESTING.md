@@ -119,6 +119,109 @@ Praseodym) stammen aus der Öko-Institut-Erhebung, zitiert in Szamałek &
 Galos 2016 (doi:10.1515/gospo-2016-0037); die Materialziele für das
 Recycling aus Cenci et al. 2024 (doi:10.1007/s10163-024-01896-9).
 
+## Architektur: objektorientierter Kern + ausfallsichere Komponenten
+
+Der MVP ist komponentenbasiert und so aufgebaut, dass **ein ausgefallener
+Dienst nie die ganze App kippt**. Die Logik liegt in einem
+objektorientierten Kern ohne React (`src/core/`), die Komponenten sind die
+Darstellungsschicht.
+
+```
+src/
+├─ core/                      objektorientierter Kern (kein React)
+│  ├─ AppContainer.js         Kompositionswurzel (erzeugt + verdrahtet alles)
+│  ├─ Observable.js           subscribe/emit/getSnapshot-Basis
+│  ├─ FeatureStatus.js        unveränderliches Wertobjekt (unknown/checking/up/down)
+│  ├─ FeatureStatusStore.js   zentrale Ampel je Funktionsbereich
+│  ├─ FeatureError.js         typisierter Dienstfehler
+│  ├─ HttpClient.js           einzige Stelle mit fetch/Timeout/JSON
+│  ├─ navigation/             NavigationService (Pfade, History, Gerätename)
+│  ├─ device/                 DeviceSession (Gerät, Typenschild, Scan-Historie)
+│  ├─ features/               FeatureRegistry + FeatureMonitor (Statusprüfung)
+│  ├─ services/               ein Dienst je Funktionalität (Vision, iFixit,
+│  │                          Wikidata, Archiv, Web, KI, Community, Health)
+│  └─ ToastService.js         kurzlebige Hinweise
+├─ context/                   React-Adapter (AppProvider, ServicesContext)
+├─ components/                UI-Komponenten (unverändert komponentenbasiert)
+└─ functions/                 Worker: /api/* + /api/health (functions/health.js)
+```
+
+**Dependency Injection:** `AppContainer` ist die einzige Stelle, an der
+konkrete Klassen instanziiert werden. Dienste bekommen `HttpClient` und
+`FeatureStatusStore` hineingereicht; Komponenten holen sich ihre Dienste
+über `useServices()`. Kein Dienst greift auf Globals zu.
+
+**Ein Dienst = eine Funktionalität.** Jeder Dienst kapselt genau einen
+Bereich und meldet seinen Zustand selbst:
+
+```text
+Aufruf startet   → checking (amber)
+Erfolg           → up       (grün)
+Fehler           → down     (rot)
+```
+
+Der Zustand ist damit kein separater Ping, sondern fällt bei der echten
+Nutzung an. Zusätzlich prüft der `FeatureMonitor` nach jedem Scan/jeder
+Eingabe einmalig alle Remote-Quellen über `GET /api/health`.
+
+### Statusampel (Up/Down)
+
+Nach dem Scannen oder Eingeben eines Geräts zeigt jeder Tab der
+Ergebnisliste eine Ampel (`FeatureStatusDot`), außerdem die
+Statusübersicht „Dienste“ mit „Erneut prüfen“:
+
+| Zustand | Farbe | Bedeutung |
+| --- | --- | --- |
+| `up` | grün | Dienst antwortet |
+| `down` | rot | Dienst nicht erreichbar |
+| `checking` | amber | Prüfung läuft |
+| `unknown` | grau | noch nicht geprüft / Statusroute fehlt |
+
+Die Farbe ist nie die einzige Information: `aria-label` und `title`
+enthalten den Text (z. B. „Repairguides (iFixit): nicht erreichbar –
+HTTP 503“).
+
+### `GET /api/health`
+
+Der Worker prüft die Erreichbarkeit serverseitig und cached 60 s
+(`?refresh=1` umgeht den Cache). Die Prüfungen sind bewusst billig und
+verbrauchen **kein** Kontingent:
+
+| Feature | Prüfung |
+| --- | --- |
+| `guides` | iFixit-Suche `limit=1` |
+| `specs` | Wikidata-Suche `limit=1` |
+| `archive` | archive.org `advancedsearch` mit `rows=0` |
+| `websearch` | Tavily-Schlüssel gebunden (kein Suchaufruf) |
+| `ai` | Workers-AI-Binding vorhanden |
+| `vision` | Cloud-Vision-Schlüssel gebunden |
+
+Fällt `/api/health` selbst aus, prüft der Client iFixit **direkt im
+Browser**. Ist der Worker nicht erreichbar (Netz/5xx), werden die
+Worker-Dienste rot; fehlt nur die Statusroute (4xx, z. B. älterer Deploy),
+bleiben sie grau — „rot“ ist also immer eine echte Aussage.
+
+### Ausfallsicherheit
+
+| Ebene | Schutz |
+| --- | --- |
+| Screen | `FeatureBoundary` in `App.jsx` fängt Renderfehler; Navigation bleibt nutzbar |
+| Panel | `FeatureBoundary` je Disclosure (Archiv, Web, KI, Community) |
+| Dienst | `RemoteService.run()` typisiert Fehler und begrenzt sie auf sein Feature |
+| Netz | `HttpClient` mit Timeout, Netz-/HTTP-/JSON-Fehler als `FeatureError` |
+| Daten | Dienste normalisieren Antworten (z. B. immer ein Array) |
+| Fallback | Link-outs ohne API: Google (Web), archive.org, Reddit, lokale Materialien |
+
+### Neuen Funktionsbereich ergänzen
+
+1. Eintrag in `FEATURE_DEFINITIONS` (`src/core/features/FeatureRegistry.js`).
+2. Dienst in `src/core/services/` von `RemoteService` (oder `BaseService`
+für lokal) ableiten und in `AppContainer` instanziieren.
+3. Panel/Screen schreibt den Status über `FeatureStatusDot feature="…"`
+und wird in `FeatureBoundary` verpackt.
+4. Optional: Prüfung in `functions/health.js` ergänzen.
+5. Tests: `tests/core.test.mjs` (Kern) und `e2e/resilience.spec.js` (UI).
+
 ## Build
 
 ```bash

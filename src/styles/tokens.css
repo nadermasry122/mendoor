@@ -79,3 +79,15 @@
   --fs-small: clamp(11px, 2.5vw, 13px);
   --fs-xs:    clamp(10px, 2.2vw, 12px);
 }
+
+/* ── Statusfarben (Ampel) ──────────────────────────────────────
+   Grün ist die Primärfarbe („verfügbar“). Rot ist die einzige
+   zusätzliche Basisfarbe und ausschließlich für den Status „nicht
+   erreichbar“ reserviert (Barrierefreiheit: Farbe + aria-label).
+   Grau/Amber werden aus den vorhandenen Tönen abgeleitet. */
+:root {
+  --c-up:          var(--c-primary);
+  --c-down:        #C0342B;
+  --c-down-dim:    color-mix(in srgb, var(--c-down) 14%, transparent);
+  --c-status-idle: var(--c-border-strong);
+}

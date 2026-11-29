@@ -4,8 +4,11 @@ import { BottomNav } from '../ui/BottomNav.jsx';
 import { BackButton } from '../ui/ScreenHeader.jsx';
 import { Disclosure } from '../ui/Disclosure.jsx';
 import { MenuItem } from '../ui/MenuItem.jsx';
+import { FeatureStatusDot } from '../ui/FeatureStatusDot.jsx';
+import { FeatureBoundary } from '../ui/FeatureBoundary.jsx';
 import { ProductCard } from './ProductCard.jsx';
 import { ScoreRow } from './ScoreRow.jsx';
+import { ServiceStatusBar } from './ServiceStatusBar.jsx';
 import { AiPanel } from './AiPanel.jsx';
 import { CommunityPanel } from './CommunityPanel.jsx';
 import { ArchivePanel } from './ArchivePanel.jsx';
@@ -43,6 +46,7 @@ export function ResultScreen() {
           <div className="result-overview">
             <ProductCard device={currentDevice} />
             <ScoreRow profile={materialProfile} />
+            <ServiceStatusBar />
           </div>
 
           <div className="result-main">
@@ -53,18 +57,21 @@ export function ResultScreen() {
                 icon="clipboard"
                 title="Einzelheiten"
                 subtitle="Technische Daten und Materialien"
+                status={<FeatureStatusDot feature="specs" />}
                 onClick={() => navigate('details')}
               />
               <MenuItem
                 icon="flask"
                 title="Zusammensetzung"
                 subtitle="Verbaute Materialien & Rohstoffe"
+                status={<FeatureStatusDot feature="materials" />}
                 onClick={() => navigate('materials')}
               />
               <MenuItem
                 icon="wrench"
                 title="Repairguides"
                 subtitle="Community-Anleitungen von iFixit"
+                status={<FeatureStatusDot feature="guides" />}
                 onClick={() => navigate('guides')}
               />
 
@@ -73,10 +80,13 @@ export function ResultScreen() {
                 icon="message"
                 title="Community & Foren"
                 subtitle="Reparatur-Subreddits durchsuchen"
+                status={<FeatureStatusDot feature="community" />}
                 open={openPanel === 'community'}
                 onToggle={toggle}
               >
-                <CommunityPanel device={currentDevice} />
+                <FeatureBoundary feature="community" message="Die Community-Verknüpfungen konnten nicht geladen werden.">
+                  <CommunityPanel device={currentDevice} />
+                </FeatureBoundary>
               </Disclosure>
 
               <Disclosure
@@ -84,10 +94,13 @@ export function ResultScreen() {
                 icon="file"
                 title="Anleitungen im Archiv"
                 subtitle="Alte Bedienungsanleitungen finden"
+                status={<FeatureStatusDot feature="archive" />}
                 open={openPanel === 'archive'}
                 onToggle={toggle}
               >
-                <ArchivePanel device={currentDevice} active={openPanel === 'archive'} />
+                <FeatureBoundary feature="archive" message="Das Archiv ist gerade nicht verfügbar. Alle anderen Bereiche funktionieren weiter.">
+                  <ArchivePanel device={currentDevice} active={openPanel === 'archive'} />
+                </FeatureBoundary>
               </Disclosure>
 
               <Disclosure
@@ -95,10 +108,13 @@ export function ResultScreen() {
                 icon="globe"
                 title="Web-Suche"
                 subtitle="Fachartikel auf vertrauenswürdigen Seiten"
+                status={<FeatureStatusDot feature="websearch" />}
                 open={openPanel === 'websearch'}
                 onToggle={toggle}
               >
-                <WebSearchPanel device={currentDevice} active={openPanel === 'websearch'} />
+                <FeatureBoundary feature="websearch" message="Die Web-Suche ist gerade nicht verfügbar. Alle anderen Bereiche funktionieren weiter.">
+                  <WebSearchPanel device={currentDevice} active={openPanel === 'websearch'} />
+                </FeatureBoundary>
               </Disclosure>
 
               <Disclosure
@@ -106,17 +122,21 @@ export function ResultScreen() {
                 icon="sparkle"
                 title="Reparaturassistent"
                 subtitle="Frage stellen – belegte Schritte mit Bildern"
+                status={<FeatureStatusDot feature="ai" />}
                 open={openPanel === 'ai'}
                 onToggle={toggle}
                 className="disclosure--ai"
               >
-                <AiPanel device={currentDevice} />
+                <FeatureBoundary feature="ai" message="Der Reparaturassistent ist gerade nicht verfügbar. Anleitungen, Archiv und Websuche funktionieren weiter.">
+                  <AiPanel device={currentDevice} />
+                </FeatureBoundary>
               </Disclosure>
 
               <MenuItem
                 icon="recycle"
                 title="Gerät kaputt?"
                 subtitle="Richtig recyceln oder neu verwenden"
+                status={<FeatureStatusDot feature="disposal" />}
                 onClick={() => navigate('disposal')}
               />
             </div>

@@ -1,4 +1,5 @@
 import { useApp } from './context/AppContext.jsx';
+import { FeatureBoundary } from './components/ui/FeatureBoundary.jsx';
 import { Toast } from './components/ui/Toast.jsx';
 import { AppSidebar } from './components/ui/AppSidebar.jsx';
 import { HomeScreen } from './components/home/HomeScreen.jsx';
@@ -24,17 +25,25 @@ export function App() {
       <AppSidebar />
 
       <div className="app-main">
-        {screen === 'home' && <HomeScreen />}
-        {screen === 'scanner' && <ScannerScreen />}
-        {screen === 'result' && <ResultScreen />}
-        {screen === 'guides' && <GuidesScreen />}
-        {screen === 'guideDetail' && <GuideDetailScreen guideId={params.guideId} />}
-        {screen === 'inspirationDetail' && (
-          <InspirationDetailScreen inspirationId={params.inspirationId} />
-        )}
-        {screen === 'disposal' && <DisposalScreen />}
-        {screen === 'details' && <DeviceDetailsScreen focus="specs" />}
-        {screen === 'materials' && <DeviceDetailsScreen focus="materials" />}
+        {/* Fehlergrenze je Screen: ein Ausfall kippt nie die ganze App.
+            Der Key setzt die Grenze beim Screenwechsel zurück. */}
+        <FeatureBoundary
+          key={screen}
+          feature={screen}
+          message="Dieser Bereich konnte nicht geladen werden. Über die Navigation bleiben alle anderen Bereiche erreichbar."
+        >
+          {screen === 'home' && <HomeScreen />}
+          {screen === 'scanner' && <ScannerScreen />}
+          {screen === 'result' && <ResultScreen />}
+          {screen === 'guides' && <GuidesScreen />}
+          {screen === 'guideDetail' && <GuideDetailScreen guideId={params.guideId} />}
+          {screen === 'inspirationDetail' && (
+            <InspirationDetailScreen inspirationId={params.inspirationId} />
+          )}
+          {screen === 'disposal' && <DisposalScreen />}
+          {screen === 'details' && <DeviceDetailsScreen focus="specs" />}
+          {screen === 'materials' && <DeviceDetailsScreen focus="materials" />}
+        </FeatureBoundary>
 
         <Toast message={toast} />
       </div>

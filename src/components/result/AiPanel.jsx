@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { askAi } from '../../lib/api.js';
 import { useApp } from '../../context/AppContext.jsx';
+import { useServices } from '../../context/ServicesContext.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { FormattedText } from '../ui/FormattedText.jsx';
 
@@ -86,6 +86,7 @@ function saveMessages(device, messages) {
 
 export function AiPanel({ device }) {
   const { deviceContext, updateDevice, showToast } = useApp();
+  const { ai } = useServices();
 
   const [messages, setMessages] = useState(() => loadMessages(device));
   const [input, setInput] = useState('');
@@ -142,7 +143,7 @@ export function AiPanel({ device }) {
       .filter((entry) => entry.content.trim().length > 0);
 
     try {
-      const data = await askAi({ device, question, rawText, history, signal: controller.signal });
+      const data = await ai.ask({ device, question, rawText, history, signal: controller.signal });
       if (controller.signal.aborted) return;
       commit([...baseMessages, { id: newId(), role: 'assistant', ...data }]);
       setStatus('answer');
@@ -151,7 +152,7 @@ export function AiPanel({ device }) {
       setError(err);
       setStatus('error');
     }
-  }, [commit, device, rawText]);
+  }, [ai, commit, device, rawText]);
 
   const send = useCallback((text) => {
     const value = String(text || '').trim();

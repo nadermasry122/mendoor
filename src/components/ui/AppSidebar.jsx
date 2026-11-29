@@ -10,7 +10,7 @@ import { Icon } from './Icon.jsx';
  * ausschließlich per CSS gesteuert; es gibt keine Geräteerkennung im JS.
  */
 export function AppSidebar() {
-  const { screen, navigate, recentScans, openDevice, showToast } = useApp();
+  const { screen, navigate, recentScans, selectRecent, showToast } = useApp();
 
   const active =
     screen === 'scanner'
@@ -26,7 +26,7 @@ export function AppSidebar() {
   };
 
   const openRecent = (item) => {
-    openDevice(item.name);
+    selectRecent(item.name);
     navigate('result');
   };
 
