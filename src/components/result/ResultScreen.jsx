@@ -46,7 +46,6 @@ export function ResultScreen() {
           <div className="result-overview">
             <ProductCard device={currentDevice} />
             <ScoreRow profile={materialProfile} />
-            <ServiceStatusBar />
           </div>
 
           <div className="result-main">
@@ -140,6 +139,10 @@ export function ResultScreen() {
                 onClick={() => navigate('disposal')}
               />
             </div>
+
+            {/* Status der Dienste steht unter der Tab-Auswahl: Erst die
+                Bereiche, dann die Erreichbarkeit. */}
+            <ServiceStatusBar />
           </div>
 
           <div className="result-spacer" />

@@ -12,6 +12,7 @@
      → Bundle + ausgewählte Chunks + Prompt, ohne KI-Aufruf
    ══════════════════════════════════════════════════════════════ */
 import { getBundle } from './bundle.js';
+import { normalizeFacts, withFacts } from './facts.js';
 import { json } from './http.js';
 import { redactIdentifiers } from './redact.js';
 import {
@@ -152,6 +153,9 @@ export async function handleAi(request, env) {
 
   const question = normalizeQuestion(body && body.question);
   const history = normalizeHistory(body && body.history);
+  /* Werte, die die App bereits anzeigt (Materialbilanz, Rohstoffmengen).
+     Sie kommen als zusätzliche, zitierfähige Quelle in den Kontext. */
+  const facts = normalizeFacts(body && body.facts);
   /* Datenminimierung: Seriennummer/MAC/IMEI verlassen den Worker nicht. */
   const rawText = redactIdentifiers(body && body.rawText);
   const refresh = refreshParam || (body && body.refresh === true);
@@ -190,7 +194,11 @@ export async function handleAi(request, env) {
 
   const { bundle, cached } = bundleResult;
 
-  if (!bundle.chunks.length) {
+  /* App-Daten ergänzen: Sie gelten auch dann, wenn iFixit/Archiv/Web
+     nichts Passendes haben (z. B. reine Materialfrage). */
+  const augmented = withFacts(bundle, facts);
+
+  if (!augmented.chunks.length) {
     return json(
       {
         answer: null,
@@ -208,7 +216,7 @@ export async function handleAi(request, env) {
     );
   }
 
-  const chunks = selectChunks(bundle, question);
+  const chunks = selectChunks(augmented, question);
   if (chunks.length === 0) {
     return json(
       {
@@ -233,7 +241,7 @@ export async function handleAi(request, env) {
     question,
     history,
     chunks,
-    sources: bundle.sources,
+    sources: augmented.sources,
   });
 
   if (debug) {
@@ -242,6 +250,7 @@ export async function handleAi(request, env) {
         debug: true,
         model: AI_MODEL,
         ...bundleSummary(bundle, cached),
+        facts,
         selectedChunks: chunks,
         messages,
       },
@@ -295,7 +304,7 @@ export async function handleAi(request, env) {
     });
   }
 
-  const resolved = resolveAnswer(raw, { bundle, chunks });
+  const resolved = resolveAnswer(raw, { bundle: augmented, chunks });
   const deviceHint = resolved.status === 'not_covered' ? null : detectDeviceVariant(device, bundle);
 
   return json(
@@ -307,9 +316,10 @@ export async function handleAi(request, env) {
       cached,
       context: {
         chunks: chunks.length,
-        sources: bundle.sources.length,
+        sources: augmented.sources.length,
         images: bundle.images.length,
         steps: bundle.steps.length,
+        appFacts: Boolean(facts),
       },
       retrievedAt: new Date().toISOString(),
       usage: result && result.usage ? result.usage : null,

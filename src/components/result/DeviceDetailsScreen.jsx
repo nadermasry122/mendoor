@@ -158,13 +158,17 @@ export function DeviceDetailsScreen({ focus = 'specs' }) {
             <MaterialChart
               parts={profile.parts}
               weightG={profile.weightG}
+              weightIsExact={profile.weightIsExact}
               selected={selected}
               onSelect={setSelected}
             />
 
             <table className="mat-table">
               <caption className="mat-table__caption">
-                Anteile am Gesamtgewicht, Mengen bei {formatMass(profile.weightG)}
+                Anteile am Gesamtgewicht – Schätzwerte der Geräteklasse, Mengen bei{' '}
+                {profile.weightIsExact
+                  ? formatMass(profile.weightG)
+                  : `ca. ${formatMass(profile.weightG)}`}
               </caption>
               <thead>
                 <tr>
@@ -182,14 +186,18 @@ export function DeviceDetailsScreen({ focus = 'specs' }) {
                         {part.label}
                       </span>
                       {part.examples && <small>{part.examples}</small>}
-                      {part.basis === 'device' && (
-                        <small className="mat-table__basis">
-                          berechnet
-                          {part.tolerance > 0 && ` · ± ${formatNumber(part.tolerance * 100, 0)} %`}
+                      {part.tolerance > 0 && (
+                        <small
+                          className={
+                            part.basis === 'device' ? 'mat-table__basis' : 'mat-table__tol'
+                          }
+                        >
+                          {part.basis === 'device' ? 'berechnet' : 'Studienwert'}
+                          {` · ± ${formatNumber(part.tolerance * 100, 0)} %`}
                         </small>
                       )}
                     </th>
-                    <td>{formatShare(part.share)}</td>
+                    <td>{`≈ ${formatShare(part.share)}`}</td>
                     <td>{part.grams > 0 ? formatMass(part.grams) : '—'}</td>
                   </tr>
                 ))}

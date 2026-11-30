@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { useServices } from '../../context/ServicesContext.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { FormattedText } from '../ui/FormattedText.jsx';
+import { buildDeviceFacts } from '../../lib/aiContext.js';
+import { useDeviceSpecs } from '../../hooks/useDeviceSpecs.js';
 
 /*
  * Reparaturassistent (ADR D9).
@@ -16,6 +18,11 @@ import { FormattedText } from '../ui/FormattedText.jsx';
  * neue Intents lösen eine weitere Websuche aus. Der Verlauf liegt
  * ausschließlich im Browser (localStorage) — kein Konto, keine
  * serverseitige Speicherung.
+ *
+ * Mit jeder Frage gehen die Werte mit, die die App für das Gerät
+ * anzeigt (Materialbilanz, Rohstoffmengen). Sonst könnte der Assistent
+ * „Wie viel Gold steckt drin?“ nicht beantworten, obwohl die Zahl auf
+ * dem Zusammensetzungs-Screen steht.
  */
 
 const MAX_TURNS = 10;
@@ -35,7 +42,7 @@ const REASONS = [
   { id: 'symptom', label: 'Symptom ist anders', text: 'Das Symptom ist anders als beschrieben: ' },
 ];
 
-const SOURCE_LABELS = { ifixit: 'iFixit', archive: 'Archiv' };
+const SOURCE_LABELS = { ifixit: 'iFixit', archive: 'Archiv', app: 'App-Daten' };
 const WEB_KIND_LABELS = { manual: 'Handbuch', repair: 'Reparatur', article: 'Web' };
 
 function sourceLabel(source) {
@@ -116,6 +123,12 @@ export function AiPanel({ device }) {
   }, [device]);
 
   const rawText = deviceContext?.name === device ? deviceContext.rawText : '';
+  /* Angezeigte Gerätefakten (Materialbilanz, Rohstoffmengen, technische
+     Daten) mit jeder Frage mitschicken. Die technischen Daten kommen aus
+     demselben Hook wie der Einzelheiten-Screen. */
+  const classFacts = useMemo(() => buildDeviceFacts(device), [device]);
+  const specs = useDeviceSpecs(device, classFacts?.weightG || 0);
+  const facts = useMemo(() => buildDeviceFacts(device, specs), [device, specs]);
   const turns = messages.filter((message) => message.role === 'user').length;
   const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant') || null;
   const limitReached = turns >= MAX_TURNS;
@@ -143,7 +156,7 @@ export function AiPanel({ device }) {
       .filter((entry) => entry.content.trim().length > 0);
 
     try {
-      const data = await ai.ask({ device, question, rawText, history, signal: controller.signal });
+      const data = await ai.ask({ device, question, rawText, history, facts, signal: controller.signal });
       if (controller.signal.aborted) return;
       commit([...baseMessages, { id: newId(), role: 'assistant', ...data }]);
       setStatus('answer');
@@ -152,7 +165,7 @@ export function AiPanel({ device }) {
       setError(err);
       setStatus('error');
     }
-  }, [ai, commit, device, rawText]);
+  }, [ai, commit, device, facts, rawText]);
 
   const send = useCallback((text) => {
     const value = String(text || '').trim();

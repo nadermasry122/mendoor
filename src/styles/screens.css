@@ -561,11 +561,13 @@
   background: var(--c-elevated);
 }
 
-.score-row { display: flex; gap: var(--gap); padding: 0 var(--pad) var(--gap); }
-.score-pill { flex: 1; padding: var(--sp-4) var(--sp-1); border-radius: var(--radius-sm); background: var(--c-surface); box-shadow: var(--shadow-1); text-align: center; }
-.score-pill__val { font-size: clamp(18px, 5vw, 24px); font-weight: 800; color: var(--c-primary); }
-.score-pill__lbl { margin-top: 3px; font-size: var(--fs-xs); color: var(--c-muted); }
+.score-block { padding: 0 0 var(--gap); }
+.score-row { display: flex; gap: var(--gap); padding: 0 var(--pad); }
+.score-pill { flex: 1; padding: var(--sp-2) var(--sp-2); border-radius: var(--radius-sm); background: var(--c-surface); box-shadow: var(--shadow-1); text-align: center; }
+.score-pill__val { font-size: clamp(15px, 4vw, 18px); font-weight: 800; color: var(--c-primary); line-height: 1.2; }
+.score-pill__lbl { margin-top: 2px; font-size: 10px; line-height: 1.25; color: var(--c-muted); }
 .score-pill--alt .score-pill__val { color: var(--c-muted); }
+.score-note { margin-top: var(--sp-2); padding: 0 var(--pad); font-size: 10px; line-height: 1.35; color: var(--c-muted); }
 
 /* KI-Assistenz (ADR D6/D7): optionaler, eingeklappter Eintrag in der Quellenliste */
 .ai-panel { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -665,6 +667,11 @@
 .ai-panel__source-type--repair {
   background: var(--c-accent-dim);
   color: var(--c-accent);
+}
+/* Werte, die die App selbst anzeigt (Materialbilanz, Rohstoffmengen) */
+.ai-panel__source-type--app {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
 }
 .ai-panel__disclaimer {
   font-size: var(--fs-xs);
@@ -1259,7 +1266,9 @@
     top: var(--sp-4);
   }
   .result-overview .product-card { margin: 0 0 var(--gap); }
+  /* Kennzahlen und Tabs im linken Rail ohne Aussenabstand */
   .result-overview .score-row { padding: 0; }
+  .result-overview .score-note { padding: 0; }
   .result-overview .product-card { flex-direction: column; }
   .result-overview .product-card__img {
     width: 100%;
@@ -2253,6 +2262,12 @@
   font-weight: 600;
   color: var(--c-primary);
 }
+/* Streuung der Studien-/Erhebungswerte je Gruppe (± 8 %, ± 11 %, …) */
+.mat-table__tol {
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
 
 .spec-model {
   flex-shrink: 0;
@@ -2326,6 +2341,8 @@
 
 @media (min-width: 768px) {
   .service-status { margin: 0 var(--gap) var(--gap) 0; }
+  /* Unter der Tab-Liste in der Hauptspalte: Abstand nach oben statt aussen */
+  .result-main .service-status { margin: var(--sp-4) 0 0; }
 }
 
 /* OCR-Ampel in der Kamera-Leiste (dunkler Hintergrund). */

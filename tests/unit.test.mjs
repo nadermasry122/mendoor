@@ -263,6 +263,18 @@ test('Materialprofile: Klassenerkennung, Anteile, Mengen', async () => {
   /* 25 % von 206 g = 51,5 g */
   const metals = phone.parts.find((part) => part.key === 'nonFerrous');
   assert.equal(Math.round(metals.grams * 10) / 10, 51.5);
+  /* Streuung der Studie (25 ± 11 %) bleibt am Posten erhalten */
+  assert.equal(metals.tolerance, 0.11);
+  /* Die Studienkategorie heißt „Sonstige Elektronik“ (17 %); die Kennzahl
+     „Elektronik & Platinen“ fasst Leiterplatten (21 %) mit ein. */
+  assert.equal(phone.parts.find((part) => part.key === 'electronics').label, 'Sonstige Elektronik');
+  assert.equal(phone.electronicsShare, 38);
+  /* Ältere Modelle: Herstellerangabe schlägt den Klassendurchschnitt */
+  assert.equal(resolveMaterialProfile('Samsung Galaxy S7').weightG, 152);
+  assert.equal(resolveMaterialProfile('Samsung Galaxy S7').weightIsExact, true);
+  /* Ohne Treffer bleibt der Klassendurchschnitt – und wird als solcher
+     gekennzeichnet (weightIsExact false → UI zeigt „ca.“). */
+  assert.equal(resolveMaterialProfile('Nokia 3310').weightIsExact, false);
   assert.ok(phone.contains.includes('Gold'));
   assert.equal(phone.elements.find((e) => e.symbol === 'Au').mg, 30);
 
@@ -417,4 +429,83 @@ test('Gegenprobe: fremde Wikidata-Daten werden verworfen', async () => {
   assert.equal(laptop.weightBasis, 'class');
   assert.equal(laptop.weightG, 1520);
   assert.equal(laptop.rows.some((row) => row.key === 'manufacturer'), false);
+});
+
+test('Gerätefakten für den Reparaturassistenten', async () => {
+  const { buildDeviceFacts } = await import('../src/lib/aiContext.js');
+  const { normalizeFacts, factsTexts, factsToBundle } = await import('../functions/facts.js');
+
+  /* Der Client schickt Rohwerte, keine formatierten Strings. */
+  const facts = buildDeviceFacts('Samsung Galaxy S7');
+  assert.equal(facts.className, 'Smartphone');
+  assert.equal(facts.quality, 'Studiendaten');
+  assert.equal(facts.weightG, 152);
+  assert.equal(facts.weightIsExact, true);
+  assert.equal(facts.elements.find((element) => element.symbol === 'Au').mg, 30);
+  assert.equal(facts.parts.find((part) => part.label === 'Sonstige Elektronik').share, 17);
+  assert.ok(facts.sources[0].url.startsWith('https://doi.org/'));
+
+  /* Der Worker prüft und begrenzt die Eingabe. */
+  const normalized = normalizeFacts(facts);
+  assert.equal(normalized.elements.length, 5);
+  assert.equal(normalizeFacts(null), null);
+  assert.equal(normalizeFacts({}), null);
+  /* Unsinnige Werte fallen raus, statt im Prompt zu landen. */
+  const polluted = normalizeFacts({
+    parts: [{ label: 'Kunststoffe', share: 37 }, { label: '', share: 10 }, { label: 'X', share: -5 }],
+    elements: [{ label: 'Gold', mg: 'viel' }],
+    sources: [{ label: 'Quelle', url: 'javascript:alert(1)' }],
+  });
+  assert.equal(polluted.parts.length, 1);
+  assert.equal(polluted.elements.length, 0);
+  assert.equal(polluted.sources[0].url, '');
+
+  /* Prompt-Block: Schätzungen sind als solche formuliert. */
+  const texts = factsTexts(normalized);
+  assert.match(texts.material, /Geräteklasse: Smartphone/);
+  assert.match(texts.material, /Gewicht: 152 g \(Herstellerangabe/);
+  assert.match(texts.material, /≈ 25 % · ± 11 %/);
+  assert.match(texts.elements, /Gold \(Au\): 30 mg je Gerät/);
+
+  /* Ohne Herstellerangabe steht „ca.“ am Gewicht. */
+  const classOnly = normalizeFacts({ className: 'Smartphone', weightG: 200 });
+  assert.match(factsTexts(classOnly).material, /Gewicht: ca\. 200 g/);
+
+  /* Fakten werden zu einer zitierfähigen Quelle mit zwei Chunks. */
+  const bundle = factsToBundle(normalized);
+  assert.equal(bundle.source.type, 'app');
+  assert.equal(bundle.chunks.length, 2);
+  assert.ok(bundle.chunks.every((chunk) => chunk.sourceId === bundle.source.id));
+  assert.ok(bundle.chunks.some((chunk) => /Gold/.test(chunk.text)));
+
+  /* Technische Daten des Einzelheiten-Screens gehen ebenfalls mit. */
+  const withSpecs = normalizeFacts(
+    buildDeviceFacts('iPhone 14 Pro', {
+      rows: [
+        { key: 'battery', label: 'Akku', value: '3.200 mAh (12,4 Wh)', source: 'datasheet' },
+        { key: 'display', label: 'Display', value: '6,1 Zoll', source: 'datasheet' },
+        { key: 'dimensions', label: 'Abmessungen', value: '147,5 × 71,5 × 7,9 mm', source: 'wikidata' },
+      ],
+    })
+  );
+  assert.equal(withSpecs.specs.length, 3);
+  const specTexts = factsTexts(withSpecs);
+  assert.match(specTexts.specs, /Akku: 3\.200 mAh \(12,4 Wh\) \(Datenblatt\)/);
+  assert.match(specTexts.specs, /Abmessungen: .* \(Wikidata\)/);
+  assert.equal(factsToBundle(withSpecs).chunks.length, 3);
+});
+
+test('App-Daten: fehlendes Zitat wird deterministisch ergänzt', async () => {
+  const { citeAppFacts } = await import('../functions/rag.js');
+  const chunks = [
+    { id: 'c9002', sourceId: 'app-material', text: 'Rohstoffmengen je Gerät:\n- Gold (Au): 30 mg je Gerät' },
+  ];
+
+  /* Modell nennt den Wert, vergisst aber das Zitat → Zitat wird gesetzt */
+  assert.equal(citeAppFacts('Enthält etwa 30 mg Gold.', chunks), 'Enthält etwa 30 mg [c9002] Gold.');
+  /* Vorhandenes Zitat bleibt unangetastet (kein doppeltes [c9002]) */
+  assert.equal(citeAppFacts('Enthält etwa 30 mg Gold [c9002].', chunks), 'Enthält etwa 30 mg Gold [c9002].');
+  /* Werte, die nicht in den App-Daten stehen, werden nicht erfunden */
+  assert.equal(citeAppFacts('Enthält etwa 99 mg Gold.', chunks), 'Enthält etwa 99 mg Gold.');
+  assert.equal(citeAppFacts('Ohne Quellen.', []), 'Ohne Quellen.');
 });

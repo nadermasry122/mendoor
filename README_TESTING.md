@@ -85,6 +85,22 @@ Datenqualität der Klassenanteile:
 | **Branchenerhebung** | Durchschnitt einer Sammelgruppe | EAK/Umweltbundesamt Österreich 2022 (Zenodo, CC BY 4.0) |
 | **Übertrag** | Aus der Studienklasse übernommen | z. B. Tablet ← Smartphone |
 
+Alle sichtbaren Werte sind Schätzungen für die **Geräteklasse**, keine
+Messung am gescannten Exemplar. Deshalb kennzeichnet die UI sie:
+
+* Anteile tragen „≈“ (Ergebnis-Kennzahlen, Ringdiagramm, Tabelle).
+* Ein Gewicht ohne Herstellerangabe/Datenblatt (Wikidata) trägt „ca.“ —
+  es ist der Klassendurchschnitt. Bekannte Modelle stehen in
+  `WEIGHT_OVERRIDES` (`src/constants/materials.js`) und erscheinen exakt.
+* Die Streuung der Studie steht je Gruppe in der Tabelle
+  (± 8 % Kunststoffe, ± 11 % Metalle, ± 8 % Leiterplatten,
+  ± 10 % sonstige Elektronik).
+
+Die Kennzahl **„Elektronik & Platinen“** fasst Leiterplatten (21 %) und
+sonstige Elektronik (17 %) zusammen — das sind die 38 % auf dem
+Ergebnis-Screen. Die Tabelle trennt beide Gruppen, dort steht für die
+Studienkategorie „Sonstige Elektronik“ (17 %).
+
 ### Bauteil-Rechnung
 
 Akku und Display stecken in den Studien nur pauschal in „sonstiger
@@ -200,6 +216,32 @@ Fällt `/api/health` selbst aus, prüft der Client iFixit **direkt im
 Browser**. Ist der Worker nicht erreichbar (Netz/5xx), werden die
 Worker-Dienste rot; fehlt nur die Statusroute (4xx, z. B. älterer Deploy),
 bleiben sie grau — „rot“ ist also immer eine echte Aussage.
+
+### Reparaturassistent: App-Daten als Quelle
+
+Der Assistent bekam bisher nur Gerätename, Typenschild-Text und die aus
+iFixit, Archiv und Websuche geholten Textstellen. Fragen nach Werten, die
+die App selbst anzeigt („Wie viel Gold steckt in dem Gerät?“), konnte er
+damit nicht beantworten — obwohl die Zahl auf dem Screen steht.
+
+Deshalb schickt der Client die angezeigten Fakten mit jeder Frage
+(`src/lib/aiContext.js`):
+
+| Block | Inhalt |
+| --- | --- |
+| Materialbilanz | Anteile, Streuung (±), Gramm, Gewicht, Datenbasis, Vorbehalt |
+| Rohstoffmengen | Silber, Gold, Palladium, Neodym, Praseodym in mg je Gerät |
+| Technische Daten | Zeilen des Screens „Einzelheiten“ samt Herkunft |
+
+Der Worker prüft und begrenzt die Eingabe (`functions/facts.js`) und macht
+daraus eine zitierfähige Quelle **„App-Daten“** mit drei Chunks
+(`c9001`–`c9003`), die mit dem höchsten Quallengewicht in die Auswahl
+eingehen. Im Prompt gilt: Werte daraus nur als Schätzung (≈, ca.) nennen,
+nie als Messung am gescannten Exemplar.
+
+Nennt das Modell einen Wert ohne Zitat, ergänzt `citeAppFacts()` das Zitat
+deterministisch — aber nur, wenn genau dieser Wert (Zahl und Einheit) im
+Faktenblock steht. So bleibt „belegt“ eine echte Aussage.
 
 ### Ausfallsicherheit
 

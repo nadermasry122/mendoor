@@ -178,6 +178,7 @@ function composeWithComponents(classParts, weightG, components) {
       share: (restGrams * part.share) / weightG,
       grams: (restGrams * part.share) / 100,
       basis: 'class',
+      tolerance: part.tolerance || 0,
     });
   }
 
@@ -186,10 +187,13 @@ function composeWithComponents(classParts, weightG, components) {
 
 /*
  * Profil auflösen:
- *   { id, label, icon, quality, basis, caveat, weightG,
+ *   { id, label, icon, quality, basis, caveat, weightG, weightIsExact,
  *     parts: [{ key, label, share, grams, tone, basis, tolerance, ... }],
  *     metalsShare, electronicsShare, contains, elements, sources,
  *     componentsUsed }
+ *
+ * `electronicsShare` fasst Leiterplatten und sonstige Elektronik zusammen
+ * (die Studienkategorie „sonstige Elektronik“ allein sind nur 17 %).
  *
  * `specs` ist optional (Form siehe lib/specs.js). Ohne Gerätedaten
  * bleibt es bei den Klassenanteilen — dasselbe Verhalten wie vorher.
@@ -211,6 +215,7 @@ export function resolveMaterialProfile(device, specs = null) {
       label: group.label,
       examples: group.examples || '',
       share: part.share,
+      tolerance: part.tolerance || 0,
       tone: (index % 6) + 1,
       recyclable: group.recyclable || '',
       hazardous: Boolean(group.hazardous),

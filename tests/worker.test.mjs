@@ -127,6 +127,72 @@ assert.equal(dbg.debug, true);
 assert.ok(dbg.messages.length >= 2);
 assert.ok(/Gehäuse/.test(JSON.stringify(dbg.messages)));
 
+/* ── App-Daten: angezeigte Materialbilanz kommt als Quelle mit ── */
+const facts = {
+  className: 'Smartphone',
+  quality: 'Studiendaten',
+  basis: '100 zerlegte Mobiltelefone, Makro-Bilanz (2022)',
+  weightG: 152,
+  weightIsExact: true,
+  parts: [
+    { label: 'Kunststoffe', share: 37, grams: 56.2, tolerance: 0.08 },
+    { label: 'Nichteisenmetalle', share: 25, grams: 38, tolerance: 0.11 },
+  ],
+  elements: [
+    { label: 'Gold', symbol: 'Au', mg: 30 },
+    { label: 'Silber', symbol: 'Ag', mg: 305 },
+  ],
+  elementNote: 'Öko-Institut, zitiert in Szamałek & Galos 2016.',
+  sources: [{ label: 'Bruno et al. 2022', url: 'https://doi.org/10.1016/j.jenvman.2022.114677' }],
+};
+
+const factsDbg = await (
+  await handleAi(
+    new Request('http://local/api/ai?debug=1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: 'Samsung Galaxy S7',
+        question: 'Wie viel Gold steckt in dem Gerät?',
+        facts,
+      }),
+    }),
+    env
+  )
+).json();
+
+const factsPrompt = JSON.stringify(factsDbg.messages);
+assert.ok(/App-Daten/.test(factsPrompt), 'Prompt nennt die App-Daten als Quellentyp');
+assert.ok(/Gold \(Au\): 30 mg/.test(factsPrompt), 'Prompt enthält die Goldmenge');
+assert.ok(/ca\. 152 g/.test(factsPrompt) === false, 'Herstellerangabe ohne „ca.“');
+assert.ok(/≈ 37 %/.test(factsPrompt), 'Anteile mit Näherungszeichen');
+assert.equal(factsDbg.facts.elements.length, 2, 'Fakten werden normalisiert zurückgegeben');
+
+/* Modell zitiert die App-Daten → sie erscheinen als Quelle “App-Daten” */
+const factsAnswer = {
+  status: 'answered',
+  answer: 'Laut Materialbilanz der App sind es rund 30 mg Gold je Gerät [c9002].',
+  steps: [],
+  followUp: null,
+};
+const factsEnv = { AI: { run: async () => ({ response: JSON.stringify(factsAnswer) }) } };
+const factsResp = await (
+  await handleAi(
+    new Request('http://local/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '5.6.7.8' },
+      body: JSON.stringify({ device: 'Samsung Galaxy S7', question: 'Wie viel Gold steckt drin?', facts }),
+    }),
+    factsEnv
+  )
+).json();
+assert.equal(factsResp.status, 'answered');
+const appSource = factsResp.sources.find((source) => source.type === 'app');
+assert.ok(appSource, 'App-Daten stehen in der Quellenliste');
+assert.match(appSource.title, /Materialbilanz/);
+assert.equal(factsResp.context.appFacts, true);
+assert.ok(/\[1\]/.test(factsResp.answer), factsResp.answer);
+
 /* Gerätehinweis: Titel mit Gen 3, Gerät ohne */
 const b2 = { sources: [
   { type: 'ifixit', title: 'Lenovo ThinkPad T14 Gen 3 Battery Replacement' },

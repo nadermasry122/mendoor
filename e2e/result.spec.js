@@ -90,9 +90,24 @@ test.describe('Ergebnis-Screen', () => {
   test('Smartphone: Studiendaten und Edelmetallmengen', async ({ page }) => {
     await gotoResult(page, 'iPhone 14 Pro');
 
-    /* Kennzahlen auf dem Ergebnis-Screen stammen aus dem Materialprofil */
+    /* Kennzahlen auf dem Ergebnis-Screen stammen aus dem Materialprofil und
+       sind als Schätzwerte gekennzeichnet (Studienmittel, keine Messung). */
+    await expect(page.locator('.score-pill', { hasText: 'Metalle' })).toContainText('≈');
     await expect(page.locator('.score-pill', { hasText: 'Metalle' })).toContainText(/\d+ %/);
+    await expect(page.locator('.score-pill', { hasText: 'Elektronik & Platinen' })).toContainText(
+      '≈'
+    );
     await expect(page.locator('.score-pill', { hasText: 'Gewicht' })).toContainText('206 g');
+    await expect(page.locator('.score-note')).toContainText('Schätzwerte');
+
+    /* Die Statuskarte steht unter der Tab-Auswahl, nicht darüber. */
+    const statusBelowTabs = await page.evaluate(() => {
+      const list = document.querySelector('.result-main .menu-list');
+      const status = document.querySelector('.result-main .service-status');
+      if (!list || !status) return false;
+      return Boolean(list.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(statusBelowTabs).toBe(true);
 
     await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
 
@@ -109,6 +124,19 @@ test.describe('Ergebnis-Screen', () => {
 
     /* Gewicht aus Herstellerangabe, nicht aus dem Klassen-Durchschnitt */
     await expect(page.locator('.details-fact', { hasText: 'Gewicht' })).toContainText('206 g');
+  });
+
+  test('Gewicht: Herstellerangabe ohne Zusatz, Klasse als „ca.“', async ({ page }) => {
+    page.mock.failSpecs = true;
+    await gotoResult(page, 'Samsung Galaxy S7');
+
+    /* Herstellerangabe aus WEIGHT_OVERRIDES → exakter Wert, kein „ca.“ */
+    await expect(page.locator('.score-pill', { hasText: 'Gewicht' })).toContainText('152 g');
+    await expect(page.locator('.score-pill', { hasText: 'Gewicht' })).not.toContainText('ca.');
+
+    /* Unbekanntes Modell: nur der Klassendurchschnitt → „ca.“ */
+    await gotoResult(page, 'Nokia 3310');
+    await expect(page.locator('.score-pill', { hasText: 'Gewicht' })).toContainText('ca. 200 g');
   });
 
   test('„Gerät kaputt?“ öffnet Entsorgung und Karten-App', async ({ page }) => {

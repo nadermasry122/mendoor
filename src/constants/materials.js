@@ -121,7 +121,9 @@ export const MATERIAL_GROUPS = {
     contains: ['Gold', 'Silber', 'Palladium', 'Kupfer', 'Zinn'],
   },
   electronics: {
-    label: 'Elektronik & Antriebe',
+    /* Wortlaut der Studienkategorie („sonstige Elektronikkomponenten“):
+       Display, Kamera und Lautsprecher stecken hier mit drin. */
+    label: 'Sonstige Elektronik',
     examples: 'Display, Kamera, Lautsprecher, Kompressor',
     recyclable: 'teilweise',
     contains: ['Kupfer', 'Seltene Erden', 'Tantal'],
@@ -171,11 +173,14 @@ export const MATERIAL_PROFILES = {
     basis: '100 zerlegte Mobiltelefone, Makro-Bilanz (2022)',
     caveat:
       'Anzeige, Akku und Kamera stecken in den „sonstigen Elektronikkomponenten“ – die Studie trennt sie nicht auf.',
+    /* `tolerance` = Streuung der Studie als Anteil (0,11 → ± 11 %).
+       Die Anteile sind Mittelwerte über 100 Geräte, keine Messung am
+       gescannten Exemplar. */
     parts: [
-      { group: 'plastic', share: 37 },
-      { group: 'nonFerrous', share: 25 },
-      { group: 'pcb', share: 21 },
-      { group: 'electronics', share: 17 },
+      { group: 'plastic', share: 37, tolerance: 0.08 },
+      { group: 'nonFerrous', share: 25, tolerance: 0.11 },
+      { group: 'pcb', share: 21, tolerance: 0.08 },
+      { group: 'electronics', share: 17, tolerance: 0.1 },
     ],
     elements: [
       { symbol: 'Ag', label: 'Silber', mg: 305 },
@@ -344,7 +349,7 @@ export const PROFILE_MATCHERS = [
     'laptop',
   ],
   [
-    /\b(iphone|smartphone|handy|mobiltelefon|galaxy\s?[sanm]\d+|pixel\s?\d+|oneplus|xiaomi|redmi|poco|fairphone|xperia|moto\s?[gez]|nokia\s?\d|honor\s?\d|realme|oppo|vivo)\b/i,
+    /\b(iphone|smartphone|handy|mobiltelefon|galaxy\s?[sanm]\d+|pixel\s?\d+|oneplus|xiaomi|redmi|poco|fairphone|xperia|moto\s?[gez]|nokia\s?\d+|honor\s?\d+|realme|oppo|vivo)\b/i,
     'smartphone',
   ],
   [/\b(monitor|bildschirm|fernseher|bravia|flachbildschirm|\btv\b|beamer|projektor)\b/i, 'screen'],
@@ -363,13 +368,21 @@ export const PROFILE_MATCHERS = [
   ],
 ];
 
-/* Typische Gerätegewichte (Herstellerangaben). Nur nötig, wo das
-   Profilgewicht deutlich daneben liegt; sonst gilt `profile.weight`. */
+/* Typische Gerätegewichte (Herstellerangaben, auf Gramm gerundet). Nur
+   nötig, wo das Profilgewicht deutlich daneben liegt; sonst gilt
+   `profile.weight`. Das Profilgewicht ist ein Klassendurchschnitt und
+   wird in der UI als „ca.“ gekennzeichnet, solange hier kein Treffer
+   steht (siehe resolveMaterialProfile → weightIsExact). */
 export const WEIGHT_OVERRIDES = [
   [/\biphone\s?14\s?pro\s?max\b/i, 240],
   [/\biphone\s?14\s?pro\b/i, 206],
   [/\biphone\s?1[34]\b/i, 172],
   [/\biphone\s?15\b/i, 171],
+  [/\bgalaxy\s?s6\b/i, 138],
+  [/\bgalaxy\s?s7\b/i, 152],
+  [/\bgalaxy\s?s8\b/i, 155],
+  [/\bgalaxy\s?s9\b/i, 163],
+  [/\bgalaxy\s?s10\b/i, 157],
   [/\bgalaxy\s?s2[0-4]\b/i, 170],
   [/\bmacbook\s?air\b/i, 1240],
   [/\bmacbook\s?pro\s?14\b/i, 1600],

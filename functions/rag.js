@@ -80,7 +80,7 @@ export function questionTokens(value) {
   )];
 }
 
-const SOURCE_WEIGHT = { ifixit: 1.15, archive: 1.0, web: 0.95 };
+const SOURCE_WEIGHT = { ifixit: 1.15, archive: 1.0, web: 0.95, app: 1.6 };
 const WEB_KIND_WEIGHT = { manual: 1.15, repair: 1.1, article: 0.9 };
 
 function sourceWeight(source) {
@@ -173,6 +173,7 @@ const SOURCE_TYPE_LABELS = {
   ifixit: 'Reparaturanleitung (iFixit)',
   archive: 'Handbuch (Internet Archive)',
   web: 'Web-Quelle',
+  app: 'App-Daten (Materialbilanz der App)',
 };
 
 const WEB_KIND_LABELS = {
@@ -201,7 +202,8 @@ Regeln:
 9. Sicherheit: Bei Akku, Netzspannung, Wasser/Feuchtigkeit, Hitze oder fehlendem Werkzeug weise im Schritt oder in "answer" auf eine Fachperson hin.
 10. Wenn eine Quelle erkennbar nicht zum Gerät oder zur Geräteklasse gehört, nutze sie nicht.
 11. Quellenhierarchie bei Widersprüchen: Herstellerhandbuch > iFixit/Reparaturanleitung > Internet Archive > Fachartikel.
-12. Antworte ausschließlich mit gültigem JSON nach diesem Schema, ohne Markdown-Fences:
+12. Einträge vom Typ "App-Daten" sind die Werte, die die App für dieses Gerät bereits anzeigt (Materialbilanz, Rohstoffmengen je Gerät, Gewicht, technische Daten wie Display, Akku, Abmessungen). Beantworte Fragen nach Mengen, Materialien und Gerätedaten (z. B. "Wie viel Gold steckt drin?", "Wie schwer ist es?", "Welchen Akku hat es?") aus diesen Einträgen. Nenne sie immer als Schätzung (≈, ca.) für die Geräteklasse — nie als Messung am gescannten Exemplar. Werte mit Kennzeichnung "Datenblatt" oder "Wikidata" dürfen ohne „ca.“ genannt werden. Jede Zahl daraus braucht ihre Zitatstelle in eckigen Klammern (z. B. [c9002]); ohne Zitat ist die Antwort unbelegt.
+13. Antworte ausschließlich mit gültigem JSON nach diesem Schema, ohne Markdown-Fences:
 
 {
   "status": "answered" | "needs_more_info" | "not_covered",
@@ -234,11 +236,20 @@ export function buildAskMessages({ device, ocr, question, history, chunks, sourc
     ? `\nText vom Typenschild (OCR, bereinigt; nur als Zusatzinformation):\n${ocr}\n`
     : '';
 
+  /* Die App-Daten sind geprüfte Werte, die der Nutzer direkt auf dem
+     Screen sieht. Ohne Zitat wäre die Antwort unbelegt — deshalb hier
+     eine explizite Pflicht, weil die Systemregel allein zu oft
+     übergangen wird. */
+  const hasAppFacts = (sources || []).some((source) => source.type === 'app');
+  const factsRule = hasAppFacts
+    ? '\nPflicht: Wenn du Zahlen aus den App-Daten übernimmst, setze die Chunk-ID direkt dahinter als Zitat, z. B. „… rund 30 mg Gold [c9002].“ Eine Antwort mit Zahlen ohne Zitat ist ungültig.\n'
+    : '';
+
   const userPrompt = `Gerät: ${device}
 ${ocrBlock}
 Verfügbare Quellen (nur diese verwenden):
 ${sourceBlock}
-
+${factsRule}
 ${task}
 
 Antworte ausschließlich mit dem JSON-Schema.`;
@@ -300,6 +311,44 @@ export function sanitizeAnswerText(value, allowedUrls) {
   return text.trim();
 }
 
+/* ── Zitat-Ergänzung für Werte aus den App-Daten ──────────────
+   Das Modell übernimmt Zahlen aus den App-Daten gern, lässt aber die
+   Zitatstelle weg. Dann stünde eine Menge ohne Beleg in der UI. Diese
+   Ergänzung ist deterministisch: Sie setzt das Zitat nur, wenn genau
+   dieser Wert (Zahl + Einheit) im Text der App-Daten steht — es wird
+   also nichts behauptet, was nicht dort steht. */
+const VALUE_TOKEN = /(\d+(?:[.,]\d+)?)\s*(mg|kg|g|%|mAh|Wh)\b/gi;
+
+const valueKey = (number, unit) => `${String(number).replace(',', '.')}${unit.toLowerCase()}`;
+
+const squeeze = (value) => String(value || '').replace(/\s+/g, '').toLowerCase();
+
+export function citeAppFacts(text, appChunks) {
+  let value = String(text || '');
+  if (!value || !Array.isArray(appChunks) || appChunks.length === 0) return value;
+
+  const pool = appChunks
+    .filter((chunk) => chunk && chunk.id && chunk.text)
+    .map((chunk) => ({ id: chunk.id, text: squeeze(chunk.text) }));
+  if (pool.length === 0) return value;
+
+  const used = new Set();
+
+  return value.replace(VALUE_TOKEN, (match, number, unit, offset, whole) => {
+    /* Schon zitiert? Dann nichts anfassen. */
+    if (/^\s*\[c\d+\]/.test(whole.slice(offset + match.length))) return match;
+
+    const key = valueKey(number, unit);
+    const hit = pool.find((entry) => !used.has(entry.id) && entry.text.includes(key));
+    if (!hit) return match;
+    /* Das Modell hat diese Quelle schon selbst zitiert → kein zweites Mal. */
+    if (value.includes(`[${hit.id}]`)) return match;
+
+    used.add(hit.id);
+    return `${match} [${hit.id}]`;
+  });
+}
+
 const STEP_HEADING = /schritt\s+(\d+)/i;
 
 /*
@@ -336,6 +385,12 @@ export function resolveAnswer(rawText, { bundle, chunks }) {
     : 'answered';
 
   const answer = sanitizeAnswerText(parsed.answer, allowedUrls);
+  /* Werte aus den App-Daten immer belegen, auch wenn das Modell das
+     Zitat vergessen hat. */
+  const appChunks = (chunks || []).filter(
+    (chunk) => sourceById.get(chunk.sourceId)?.type === 'app'
+  );
+  const citedAnswer = appChunks.length ? citeAppFacts(answer, appChunks) : answer;
   const followUp = status === 'needs_more_info' && typeof parsed.followUp === 'string'
     ? sanitizeAnswerText(parsed.followUp, allowedUrls).slice(0, 320)
     : null;
@@ -394,7 +449,7 @@ export function resolveAnswer(rawText, { bundle, chunks }) {
   }
 
   /* Auch Zitate im Fließtext zählen als verwendete Quellen. */
-  const citedInAnswer = [...String(parsed.answer || '').matchAll(/\[(c\d+)\]/g)]
+  const citedInAnswer = [...String(citedAnswer || '').matchAll(/\[(c\d+)\]/g)]
     .map((match) => match[1])
     .filter((id) => chunkById.has(id));
   citedInAnswer.forEach((id) => {
@@ -430,7 +485,7 @@ export function resolveAnswer(rawText, { bundle, chunks }) {
 
   return {
     status,
-    answer: renumber(answer),
+    answer: renumber(citedAnswer),
     followUp: followUp ? renumber(followUp) : null,
     steps: steps.map((step) => ({
       ...step,

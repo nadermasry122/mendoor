@@ -13,11 +13,14 @@ export class AiService extends RemoteService {
     super({ id: 'ai', label: 'Reparaturassistent', ...deps });
   }
 
-  ask({ device, question = '', rawText = '', history = [], signal = null } = {}) {
+  /* `facts` = Werte, die die App für dieses Gerät anzeigt (Materialbilanz,
+     Rohstoffmengen). Ohne sie könnte der Assistent Fragen nicht
+     beantworten, deren Antwort bereits auf dem Screen steht. */
+  ask({ device, question = '', rawText = '', history = [], facts = null, signal = null } = {}) {
     return this.run('Anfrage', () =>
       this.http.postJson(
         AI_ENDPOINT,
-        { device, question, rawText, history },
+        { device, question, rawText, history, ...(facts ? { facts } : {}) },
         { signal, timeoutMs: 65000 }
       )
     );
