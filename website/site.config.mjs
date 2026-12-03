@@ -19,8 +19,9 @@ export const site = {
   // TODO: Nach dem Deployment auf die endgültige Domain ändern.
   baseUrl: 'https://mendoor-web.kimanhhang122.workers.dev',
 
-  // TODO: Nach dem Deployment auf die endgültige App-URL ändern.
-  appUrl: 'https://mendoor1.kimanhhang122.workers.dev/',
+  // Im Test-Branch zeigt die Seite auf den Test-Worker (mendoor-testing).
+  // Vor dem Livegang auf die endgültige App-URL (Prod: mendoor1) umstellen.
+  appUrl: 'https://mendoor-testing.kimanhhang122.workers.dev/',
 
   // TODO: Echte Kontaktadresse eintragen (wird auch in security.txt genutzt).
   email: 'kontakt@example.com',
