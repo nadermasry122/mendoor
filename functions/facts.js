@@ -8,10 +8,11 @@
    auf dem Ergebnis- und dem Zusammensetzungs-Screen bereits anzeigt.
 
    Deshalb schickt der Client die angezeigten Fakten kompakt mit. Der
-   Worker macht daraus zwei zusätzliche, zitierfähige Einträge
-   („App-Daten“), die wie jede andere Quelle durch Auswahl,
-   Zitierung und Nummerierung laufen — nur mit Vorrang, weil sie
-   geprüfte, studienbelegte Werte der Geräteklasse sind.
+   Worker macht daraus drei zusätzliche, zitierfähige Einträge
+   („App-Daten“), die wie jede andere Quelle durch Zitierung und
+   Nummerierung laufen — aber immer vollständig in den Kontext kommen
+   und Vorrang haben, weil sie geprüfte, studienbelegte Werte der
+   Geräteklasse sind.
 
    Übertragen werden Rohwerte (keine fertigen Werte-Strings), damit
    Formatierung und Wortlaut an einer Stelle im Worker entstehen.
@@ -30,6 +31,7 @@ const MAX_PARTS = 12;
 const MAX_ELEMENTS = 12;
 const MAX_SPECS = 14;
 const MAX_SOURCES = 6;
+const MAX_CONTAINS = 10;
 
 const toText = (value, max = 160) =>
   String(value ?? '')
@@ -48,6 +50,11 @@ const decimal = (value, digits = 1) => {
   const rounded = Number(value.toFixed(digits));
   return String(rounded).replace('.', ',');
 };
+
+const toList = (value, max = MAX_CONTAINS, maxItem = 40) =>
+  Array.isArray(value)
+    ? [...new Set(value.map((item) => toText(item, maxItem)).filter(Boolean))].slice(0, max)
+    : [];
 
 function grams(value) {
   if (!Number.isFinite(value) || value <= 0) return '';
@@ -80,11 +87,16 @@ export function normalizeFacts(value) {
           const share = toNumber(part?.share, { max: 100 });
           if (!label || share === null) return null;
           return {
+            key: toText(part?.key, 30),
             label,
+            examples: toText(part?.examples, 120),
             share,
             grams: toNumber(part?.grams, { max: 1e6 }),
             tolerance: toNumber(part?.tolerance, { max: 1 }),
+            basis: toText(part?.basis, 20),
+            recyclable: toText(part?.recyclable, 20),
             hazardous: Boolean(part?.hazardous),
+            contains: toList(part?.contains, 8, 40),
           };
         })
         .filter(Boolean)
@@ -131,11 +143,18 @@ export function normalizeFacts(value) {
 
   const facts = {
     className,
+    model: toText(value.model, 100),
+    derivedFrom: toText(value.derivedFrom, 80),
     quality: toText(value.quality, 40),
+    qualityHint: toText(value.qualityHint, 200),
     basis: toText(value.basis, 200),
     caveat: toText(value.caveat, 300),
     weightG,
     weightIsExact: Boolean(value.weightIsExact),
+    componentsUsed: Boolean(value.componentsUsed),
+    metalsShare: toNumber(value.metalsShare, { max: 100 }),
+    electronicsShare: toNumber(value.electronicsShare, { max: 100 }),
+    contains: toList(value.contains, MAX_CONTAINS, 40),
     parts,
     elements,
     elementNote: toText(value.elementNote, 200),
@@ -143,7 +162,16 @@ export function normalizeFacts(value) {
     sources,
   };
 
-  if (!parts.length && !elements.length && !specs.length && !weightG && !facts.caveat) return null;
+  if (
+    !parts.length &&
+    !elements.length &&
+    !specs.length &&
+    !facts.contains.length &&
+    !weightG &&
+    !facts.caveat
+  ) {
+    return null;
+  }
   return facts;
 }
 
@@ -153,34 +181,65 @@ export function factsTexts(facts) {
 
   const header = [
     facts.className ? `Geräteklasse: ${facts.className}` : '',
+    facts.model ? `Modell laut Datenblatt/Wikidata: ${facts.model}` : '',
+    facts.derivedFrom ? `Abgeleitet von: ${facts.derivedFrom}` : '',
     facts.quality ? `Datenqualität: ${facts.quality}` : '',
     facts.weightG
       ? facts.weightIsExact
         ? `Gewicht: ${grams(facts.weightG)} (Herstellerangabe bzw. Datenblatt)`
         : `Gewicht: ca. ${grams(facts.weightG)} (Klassendurchschnitt, kein Messwert am Gerät)`
       : '',
+    facts.componentsUsed
+      ? 'Bauteile: Akku und Display aus Gerätedaten berechnet; die übrigen Anteile sind Studienwerte der Geräteklasse.'
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
 
-  const partLines = facts.parts.map((part) => {
+  const partLines = (facts.parts || []).map((part) => {
     const bits = [`≈ ${percent(part.share)}`];
     if (part.tolerance > 0) bits.push(`± ${percent(part.tolerance * 100)}`);
     if (part.grams > 0) bits.push(`ca. ${grams(part.grams)}`);
+    if (part.basis === 'device') bits.push('aus Gerätedaten berechnet');
+    if (part.basis === 'class') bits.push('Studienwert');
     if (part.hazardous) bits.push('Sondermüll');
-    return `- ${part.label}: ${bits.join(' · ')}`;
+    if (part.recyclable) bits.push(`Recycling: ${part.recyclable}`);
+
+    const examples = part.examples ? ` (${part.examples})` : '';
+    const contains = Array.isArray(part.contains) && part.contains.length
+      ? ` · enthält: ${part.contains.join(', ')}`
+      : '';
+    return `- ${part.label}${examples}: ${bits.join(' · ')}${contains}`;
   });
+
+  const containsLine = facts.contains?.length
+    ? `Wertstoffe in diesen Materialgruppen (App-Anzeige): ${facts.contains.join(', ')}.`
+    : '';
+
+  const shareLines = [];
+  if (Number.isFinite(facts.metalsShare)) {
+    shareLines.push(`Metalle gesamt: ≈ ${percent(facts.metalsShare)}`);
+  }
+  if (Number.isFinite(facts.electronicsShare)) {
+    shareLines.push(`Elektronik & Platinen gesamt: ≈ ${percent(facts.electronicsShare)}`);
+  }
 
   const material = [
     header,
     partLines.length ? `Materialanteile am Gewicht (Schätzwerte):\n${partLines.join('\n')}` : '',
+    shareLines.length ? `Kennzahlen der App: ${shareLines.join(' · ')}` : '',
+    containsLine,
     facts.basis ? `Datenbasis: ${facts.basis}` : '',
     facts.caveat ? `Einordnung: ${facts.caveat}` : '',
+    facts.qualityHint ? `Datenqualität: ${facts.qualityHint}` : '',
+    partLines.length
+      ? 'Hinweis: Die App-Daten nennen für Materialgruppen Massenanteil und Masse, keine Stückzahlen (z. B. Anzahl der Leiterplatten).'
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
 
-  const elementLines = facts.elements.map((element) =>
+  const elementLines = (facts.elements || []).map((element) =>
     `${element.label}${element.symbol ? ` (${element.symbol})` : ''}: ${grams(element.mg / 1000)} je Gerät`
   );
 
@@ -195,7 +254,7 @@ export function factsTexts(facts) {
         .join('\n')
     : '';
 
-  const specs = facts.specs
+  const specs = (facts.specs || [])
     .map((row) => {
       const origin = SPEC_SOURCE_LABELS[row.source] || '';
       return `- ${row.label}: ${row.value}${origin ? ` (${origin})` : ''}`;
@@ -254,7 +313,7 @@ export function factsToBundle(facts) {
       id: FACTS_SOURCE_ID,
       type: 'app',
       title,
-      url: facts.sources[0]?.url || '',
+      url: facts.sources?.[0]?.url || '',
       snippet: material.split('\n').slice(0, 3).join(' · ').slice(0, 480),
       meta: 'Werte, die die App auf dem Ergebnis- und Zusammensetzungs-Screen anzeigt',
       license: '',

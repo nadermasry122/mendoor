@@ -229,19 +229,41 @@ Deshalb schickt der Client die angezeigten Fakten mit jeder Frage
 
 | Block | Inhalt |
 | --- | --- |
-| Materialbilanz | Anteile, Streuung (±), Gramm, Gewicht, Datenbasis, Vorbehalt |
+| Materialbilanz | Alle Gruppen (auch Leiterplatten) mit Anteil, Streuung (±), Gramm, Beispielen, enthaltenen Rohstoffen, Recycling-Hinweis, Gewicht, Datenbasis, Vorbehalt |
 | Rohstoffmengen | Silber, Gold, Palladium, Neodym, Praseodym in mg je Gerät |
 | Technische Daten | Zeilen des Screens „Einzelheiten“ samt Herkunft |
 
 Der Worker prüft und begrenzt die Eingabe (`functions/facts.js`) und macht
 daraus eine zitierfähige Quelle **„App-Daten“** mit drei Chunks
-(`c9001`–`c9003`), die mit dem höchsten Quallengewicht in die Auswahl
-eingehen. Im Prompt gilt: Werte daraus nur als Schätzung (≈, ca.) nennen,
-nie als Messung am gescannten Exemplar.
+(`c9001`–`c9003`). Diese Chunks werden bei **jeder** Frage vollständig in
+den Kontext übernommen — unabhängig von der Sprache der Frage und ohne
+gegen iFixit/Archiv/Web um die sechs Slots zu konkurrieren. Vorher konnten
+fremdsprachige oder ungewöhnlich formulierte Fragen die App-Daten
+verdrängen; dann fehlten der KI z. B. die Leiterplatten, obwohl sie auf dem
+Screen stehen. Im Prompt gilt: Werte daraus nur als Schätzung (≈, ca.)
+nennen, nie als Messung am gescannten Exemplar.
 
-Nennt das Modell einen Wert ohne Zitat, ergänzt `citeAppFacts()` das Zitat
-deterministisch — aber nur, wenn genau dieser Wert (Zahl und Einheit) im
-Faktenblock steht. So bleibt „belegt“ eine echte Aussage.
+Die Antwortsprache wird in dieser Reihenfolge bestimmt:
+
+1. **Sprache der aktuellen Frage**, wenn sie eindeutig erkennbar ist
+   (deutsch, englisch, spanisch, französisch, italienisch, portugiesisch,
+   niederländisch, polnisch, türkisch, kyrillisch, CJK usw.).
+2. **Sprache der letzten eindeutigen Frage im Verlauf** — damit kurze
+   Rückfragen wie „Und Silber?“ in der einmal erkannten Sprache bleiben.
+3. **Browsersprache** (`navigator.language`, z. B. `de-DE`, `en-US`,
+   `pt-BR`) bzw. `Accept-Language` als Fallback für direkte API-Aufrufe.
+
+Damit bekommt ein Nutzer mit englischem Browser, der auf Deutsch tippt,
+eine deutsche Antwort — und umgekehrt. `src/lib/language.js` liest die
+Browserpräferenz, `AiService.ask()` schickt sie mit. Der Worker akzeptiert
+nur gültige BCP-47-Kennungen; die Erkennung ist konservativ und fällt bei
+kurzen oder mehrdeutigen Eingaben („Gold?“) auf Verlauf/Browser zurück.
+Materialbezeichnungen und Quellentexte werden übersetzt, Zahlen und
+Einheiten bleiben unverändert. Die Zitat-Ergänzung `citeAppFacts()` erkennt
+dafür auch englische, spanische und französische Einheiten
+(`30 milligrams`, `30 miligramos`, `21 pour cent`) sowie Dezimalpunkt und
+Dezimalkomma. Sie ergänzt ein Zitat nur, wenn genau dieser Wert im
+Faktenblock steht — so bleibt „belegt“ eine echte Aussage.
 
 ### Ausfallsicherheit
 

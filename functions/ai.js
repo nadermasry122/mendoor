@@ -20,9 +20,12 @@ import {
   AI_REQUEST_OPTIONS,
   buildAskMessages,
   detectDeviceVariant,
+  detectHistoryLanguage,
+  detectQuestionLanguage,
   extractAnswer,
   normalizeDevice,
   normalizeHistory,
+  normalizeLanguage,
   normalizeQuestion,
   resolveAnswer,
   selectChunks,
@@ -61,6 +64,15 @@ async function checkRateLimit(request) {
     /* Ohne Cache lieber durchlassen als fälschlich blockieren. */
     return { ok: true, remaining: null, retryAfter: 0 };
   }
+}
+
+/* Browsersprache: Der Client schickt navigator.language; für direkte
+   API-Aufrufe dient Accept-Language als Fallback. */
+function requestLanguage(request, body) {
+  const explicit = normalizeLanguage(body && body.language);
+  if (explicit) return explicit;
+  const header = request.headers.get('accept-language') || '';
+  return normalizeLanguage(header.split(',')[0].split(';')[0]);
 }
 
 function bundleSummary(bundle, cached) {
@@ -153,6 +165,22 @@ export async function handleAi(request, env) {
 
   const question = normalizeQuestion(body && body.question);
   const history = normalizeHistory(body && body.history);
+  /* Reihenfolge: Sprache der aktuellen Frage > Sprache der letzten
+     eindeutigen Frage im Verlauf > Browsersprache/Accept-Language.
+     So bekommt ein deutsch tippender Nutzer mit englischem Browser
+     eine deutsche Antwort; kurze Rückfragen wie „und Gold?“ bleiben
+     in der einmal erkannten Gesprächssprache. */
+  const fallbackLanguage = requestLanguage(request, body);
+  const questionLanguage = detectQuestionLanguage(question);
+  const historyLanguage = questionLanguage ? '' : detectHistoryLanguage(history);
+  const language = questionLanguage || historyLanguage || fallbackLanguage || 'de';
+  const languageSource = questionLanguage
+    ? 'question'
+    : historyLanguage
+      ? 'history'
+      : fallbackLanguage
+        ? 'browser'
+        : 'default';
   /* Werte, die die App bereits anzeigt (Materialbilanz, Rohstoffmengen).
      Sie kommen als zusätzliche, zitierfähige Quelle in den Kontext. */
   const facts = normalizeFacts(body && body.facts);
@@ -242,6 +270,8 @@ export async function handleAi(request, env) {
     history,
     chunks,
     sources: augmented.sources,
+    language,
+    languageSource,
   });
 
   if (debug) {
@@ -249,6 +279,8 @@ export async function handleAi(request, env) {
       {
         debug: true,
         model: AI_MODEL,
+        language,
+        languageSource,
         ...bundleSummary(bundle, cached),
         facts,
         selectedChunks: chunks,
@@ -312,6 +344,8 @@ export async function handleAi(request, env) {
       ...resolved,
       deviceHint,
       model: AI_MODEL,
+      language,
+      languageSource,
       query: bundle.query,
       cached,
       context: {

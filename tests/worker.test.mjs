@@ -134,9 +134,21 @@ const facts = {
   basis: '100 zerlegte Mobiltelefone, Makro-Bilanz (2022)',
   weightG: 152,
   weightIsExact: true,
+  electronicsShare: 38,
+  contains: ['Gold', 'Silber', 'Kupfer'],
   parts: [
-    { label: 'Kunststoffe', share: 37, grams: 56.2, tolerance: 0.08 },
-    { label: 'Nichteisenmetalle', share: 25, grams: 38, tolerance: 0.11 },
+    { label: 'Kunststoffe', examples: 'PC/ABS, PP', share: 37, grams: 56.2, tolerance: 0.08, basis: 'class', recyclable: 'eingeschränkt' },
+    { label: 'Nichteisenmetalle', share: 25, grams: 38, tolerance: 0.11, basis: 'class' },
+    {
+      label: 'Leiterplatten',
+      examples: 'Platinen mit Edelmetallkontakten',
+      share: 21,
+      grams: 31.9,
+      tolerance: 0.08,
+      basis: 'class',
+      recyclable: 'sehr gut',
+      contains: ['Gold', 'Silber', 'Palladium', 'Kupfer', 'Zinn'],
+    },
   ],
   elements: [
     { label: 'Gold', symbol: 'Au', mg: 30 },
@@ -166,7 +178,83 @@ assert.ok(/App-Daten/.test(factsPrompt), 'Prompt nennt die App-Daten als Quellen
 assert.ok(/Gold \(Au\): 30 mg/.test(factsPrompt), 'Prompt enthält die Goldmenge');
 assert.ok(/ca\. 152 g/.test(factsPrompt) === false, 'Herstellerangabe ohne „ca.“');
 assert.ok(/≈ 37 %/.test(factsPrompt), 'Anteile mit Näherungszeichen');
+assert.match(factsPrompt, /Leiterplatten \(Platinen mit Edelmetallkontakten\).*enthält: Gold/);
+assert.match(factsPrompt, /Elektronik & Platinen gesamt: ≈ 38 %/);
 assert.equal(factsDbg.facts.elements.length, 2, 'Fakten werden normalisiert zurückgegeben');
+assert.ok(
+  factsDbg.selectedChunks.filter((chunk) => chunk.sourceId === 'app-material').length >= 2,
+  'App-Chunks sind Teil der Auswahl'
+);
+
+/* Auch eine fremdsprachige Frage muss die komplette Datenbasis behalten. */
+const multiDbg = await (
+  await handleAi(
+    new Request('http://local/api/ai?debug=1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: 'Samsung Galaxy S7',
+        question: 'How many circuit boards and how much gold are in it?',
+        language: 'en-US',
+        facts,
+      }),
+    }),
+    env
+  )
+).json();
+const multiAppChunks = multiDbg.selectedChunks.filter((chunk) => chunk.sourceId === 'app-material');
+assert.ok(multiAppChunks.length >= 2, 'App-Daten bleiben bei englischer Frage vollständig');
+assert.equal(multiDbg.language, 'en');
+assert.equal(multiDbg.languageSource, 'question');
+assert.match(JSON.stringify(multiDbg.messages), /Antwortsprache: English \(en\) – erkannt aus der aktuellen Frage/);
+assert.match(JSON.stringify(multiDbg.messages), /Antworte in der unter „Antwortsprache“/);
+assert.match(JSON.stringify(multiDbg.messages), /Leiterplatten/);
+
+/* Deutscher Fragetext schlägt die englische Browsersprache. */
+const germanInEnglishBrowser = await (
+  await handleAi(
+    new Request('http://local/api/ai?debug=1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: 'Samsung Galaxy S7',
+        question: 'Wie viel Gold steckt im Gerät?',
+        language: 'en-US',
+        facts,
+      }),
+    }),
+    env
+  )
+).json();
+assert.equal(germanInEnglishBrowser.language, 'de');
+assert.equal(germanInEnglishBrowser.languageSource, 'question');
+assert.match(
+  JSON.stringify(germanInEnglishBrowser.messages),
+  /Antwortsprache: Deutsch \(de\) – erkannt aus der aktuellen Frage/
+);
+
+/* Kurze Rückfrage ohne Sprachsignal erbt die Sprache aus dem Verlauf. */
+const followUp = await (
+  await handleAi(
+    new Request('http://local/api/ai?debug=1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: 'Samsung Galaxy S7',
+        question: 'Silber?',
+        language: 'en-US',
+        history: [
+          { role: 'user', content: 'Wie viel Gold steckt drin?' },
+          { role: 'assistant', content: 'Rund 30 mg.' },
+        ],
+        facts,
+      }),
+    }),
+    env
+  )
+).json();
+assert.equal(followUp.language, 'de');
+assert.equal(followUp.languageSource, 'history');
 
 /* Modell zitiert die App-Daten → sie erscheinen als Quelle “App-Daten” */
 const factsAnswer = {

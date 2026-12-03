@@ -1,4 +1,5 @@
 import { RemoteService } from './BaseService.js';
+import { browserLanguage } from '../../lib/language.js';
 
 const AI_ENDPOINT = '/api/ai';
 
@@ -15,12 +16,21 @@ export class AiService extends RemoteService {
 
   /* `facts` = Werte, die die App für dieses Gerät anzeigt (Materialbilanz,
      Rohstoffmengen). Ohne sie könnte der Assistent Fragen nicht
-     beantworten, deren Antwort bereits auf dem Screen steht. */
-  ask({ device, question = '', rawText = '', history = [], facts = null, signal = null } = {}) {
+     beantworten, deren Antwort bereits auf dem Screen steht.
+     `language` = Browsersprache; die Antwort wird immer darin formuliert. */
+  ask({
+    device,
+    question = '',
+    rawText = '',
+    history = [],
+    facts = null,
+    language = browserLanguage(),
+    signal = null,
+  } = {}) {
     return this.run('Anfrage', () =>
       this.http.postJson(
         AI_ENDPOINT,
-        { device, question, rawText, history, ...(facts ? { facts } : {}) },
+        { device, question, rawText, history, language, ...(facts ? { facts } : {}) },
         { signal, timeoutMs: 65000 }
       )
     );

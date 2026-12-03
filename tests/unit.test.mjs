@@ -375,6 +375,11 @@ test('Gerätedaten: Datenblatt, Wikidata-Abgleich, Bauteilmassen', async () => {
   const rest = profile.parts.slice(2);
   assert.deepEqual(rest.map((part) => part.key), ['plastic', 'nonFerrous', 'pcb', 'electronics']);
   assert.ok(rest.every((part) => part.basis === 'class'));
+  /* Metadaten der Klassenanteile bleiben auch nach der Bauteil-Rechnung */
+  const pcbPart = rest.find((part) => part.key === 'pcb');
+  assert.ok(pcbPart.contains.includes('Gold'));
+  assert.equal(pcbPart.recyclable, 'sehr gut');
+  assert.ok(profile.contains.includes('Gold'));
   /* 1,5 g Gold bleiben unabhängig von der Bilanz */
   assert.equal(profile.elements.find((element) => element.symbol === 'Au').mg, 30);
 
@@ -443,6 +448,13 @@ test('Gerätefakten für den Reparaturassistenten', async () => {
   assert.equal(facts.weightIsExact, true);
   assert.equal(facts.elements.find((element) => element.symbol === 'Au').mg, 30);
   assert.equal(facts.parts.find((part) => part.label === 'Sonstige Elektronik').share, 17);
+  const pcb = facts.parts.find((part) => part.label === 'Leiterplatten');
+  assert.equal(pcb.share, 21);
+  assert.ok(pcb.grams > 0);
+  assert.ok(pcb.contains.includes('Gold'), 'Leiterplatten nennen ihre Rohstoffe');
+  assert.match(pcb.examples, /Platinen/);
+  assert.ok(facts.contains.includes('Gold'), 'Rohstoffliste des Screens geht mit');
+  assert.equal(facts.electronicsShare, 38);
   assert.ok(facts.sources[0].url.startsWith('https://doi.org/'));
 
   /* Der Worker prüft und begrenzt die Eingabe. */
@@ -459,12 +471,18 @@ test('Gerätefakten für den Reparaturassistenten', async () => {
   assert.equal(polluted.parts.length, 1);
   assert.equal(polluted.elements.length, 0);
   assert.equal(polluted.sources[0].url, '');
+  assert.deepEqual(normalized.parts.find((part) => part.label === 'Leiterplatten').contains, [
+    'Gold', 'Silber', 'Palladium', 'Kupfer', 'Zinn',
+  ]);
 
   /* Prompt-Block: Schätzungen sind als solche formuliert. */
   const texts = factsTexts(normalized);
   assert.match(texts.material, /Geräteklasse: Smartphone/);
   assert.match(texts.material, /Gewicht: 152 g \(Herstellerangabe/);
   assert.match(texts.material, /≈ 25 % · ± 11 %/);
+  assert.match(texts.material, /Leiterplatten \(Platinen mit Edelmetallkontakten\).*enthält: Gold/);
+  assert.match(texts.material, /Elektronik & Platinen gesamt: ≈ 38 %/);
+  assert.match(texts.material, /keine Stückzahlen/);
   assert.match(texts.elements, /Gold \(Au\): 30 mg je Gerät/);
 
   /* Ohne Herstellerangabe steht „ca.“ am Gewicht. */
@@ -508,4 +526,151 @@ test('App-Daten: fehlendes Zitat wird deterministisch ergänzt', async () => {
   /* Werte, die nicht in den App-Daten stehen, werden nicht erfunden */
   assert.equal(citeAppFacts('Enthält etwa 99 mg Gold.', chunks), 'Enthält etwa 99 mg Gold.');
   assert.equal(citeAppFacts('Ohne Quellen.', []), 'Ohne Quellen.');
+
+  /* Einheiten und Dezimaltrenner werden sprachunabhängig erkannt. */
+  assert.equal(
+    citeAppFacts('It contains 30 milligrams of gold.', chunks),
+    'It contains 30 milligrams [c9002] of gold.'
+  );
+  assert.equal(
+    citeAppFacts('Contiene 30 miligramos de oro.', chunks),
+    'Contiene 30 miligramos [c9002] de oro.'
+  );
+  const materialChunk = {
+    id: 'c9001',
+    sourceId: 'app-material',
+    text: '- Leiterplatten: ≈ 21 % · ca. 43 g\nGewicht: 206 g',
+  };
+  assert.equal(
+    citeAppFacts('Il y a 21 pour cent de cartes.', [materialChunk]),
+    'Il y a 21 pour cent [c9001] de cartes.'
+  );
+  assert.equal(
+    citeAppFacts('Circuits are 21.0 % of the mass.', [materialChunk]),
+    'Circuits are 21.0 % [c9001] of the mass.'
+  );
+});
+
+test('App-Daten bleiben bei jeder Frage vollständig, auch mehrsprachig', async () => {
+  const { buildDeviceFacts } = await import('../src/lib/aiContext.js');
+  const { normalizeFacts, withFacts } = await import('../functions/facts.js');
+  const {
+    selectChunks, questionTokens, buildAskMessages, normalizeLanguage, languageLabel,
+    detectQuestionLanguage, detectHistoryLanguage,
+  } = await import('../functions/rag.js');
+
+  const facts = normalizeFacts(
+    buildDeviceFacts('Samsung Galaxy S7', {
+      rows: [{ key: 'battery', label: 'Akku', value: '3.000 mAh', source: 'datasheet' }],
+    })
+  );
+
+  /* Viele konkurrierende Quellen, die auf die Frage passen würden. */
+  const base = {
+    sources: Array.from({ length: 8 }, (_, index) => ({
+      id: `s${index + 1}`,
+      type: 'ifixit',
+      title: `Guide ${index + 1}`,
+      url: `https://example.org/${index + 1}`,
+    })),
+    chunks: Array.from({ length: 8 }, (_, index) => ({
+      id: `c${index + 1}`,
+      sourceId: `s${index + 1}`,
+      heading: `Schritt ${index + 1}`,
+      text: 'Open the case. Circuit boards and gold contacts. Leiterplatten und Gold prüfen.',
+    })),
+    images: [],
+    steps: [],
+  };
+
+  const bundle = withFacts(base, facts);
+  assert.ok(bundle.sources.some((source) => source.type === 'app'));
+
+  for (const question of [
+    'How many circuit boards and how much gold are in it?',
+    '¿Cuántas placas de circuito y cuánto oro contiene?',
+    'Combien de cartes de circuit et combien d’or ?',
+    'Сколько золота и плат внутри?',
+    '设备里有多少金和电路板？',
+    /* Tippfehler im Suchwort — darf die Datenbasis nicht verdrängen. */
+    'Wie viele leiterplaten sind drinne?',
+    '',
+  ]) {
+    const picked = selectChunks(bundle, question);
+    assert.deepEqual(
+      picked.slice(0, 3).map((chunk) => chunk.id),
+      ['c9001', 'c9002', 'c9003'],
+      question
+    );
+    assert.ok(picked.length >= 3 && picked.length <= 9, question);
+  }
+
+  /* Unicode-Tokenisierung statt nur a–z. */
+  assert.ok(questionTokens('Сколько золота?').includes('золота'));
+  assert.ok(questionTokens('¿Cuánto oro contiene?').includes('oro'));
+  assert.ok(questionTokens('设备里有多少金？').some((token) => token.includes('金')));
+
+  const messages = buildAskMessages({
+    device: 'Samsung Galaxy S7',
+    question: 'How much gold is in it?',
+    history: [],
+    chunks: selectChunks(bundle, 'How much gold is in it?'),
+    sources: bundle.sources,
+    language: 'en-US',
+    languageSource: 'browser',
+  });
+  const prompt = JSON.stringify(messages);
+  assert.match(prompt, /Antworte in der unter „Antwortsprache“ genannten Sprache/);
+  assert.match(prompt, /Antwortsprache: English \(en-us\) – Browsersprache des Nutzers/);
+  assert.match(prompt, /Leiterplatten/);
+  assert.match(prompt, /c9001/);
+  assert.match(prompt, /vollständig/);
+
+  /* Die Frage schlägt die Browsersprache: deutsch im englischen Browser. */
+  assert.equal(detectQuestionLanguage('Wie viel Gold steckt im Gerät?'), 'de');
+  assert.equal(detectQuestionLanguage('How much gold is in the device?'), 'en');
+  assert.equal(detectQuestionLanguage('¿Cuánto oro contiene el dispositivo?'), 'es');
+  assert.equal(detectQuestionLanguage('Combien d’or contient l’appareil ?'), 'fr');
+  assert.equal(detectQuestionLanguage('Quanto oro contiene il dispositivo?'), 'it');
+  assert.equal(detectQuestionLanguage('Quanto ouro contém o aparelho?'), 'pt');
+  assert.equal(detectQuestionLanguage('Hoeveel weegt het apparaat?'), 'nl');
+  assert.equal(detectQuestionLanguage('Ile waży urządzenie?'), 'pl');
+  assert.equal(detectQuestionLanguage('Cihaz ne kadar ağır?'), 'tr');
+  assert.equal(detectQuestionLanguage('Сколько золота внутри?'), 'ru');
+  assert.equal(detectQuestionLanguage('设备里有多少金？'), 'zh');
+  /* Kurz und mehrdeutig → kein Treffer, Fallback bleibt. */
+  assert.equal(detectQuestionLanguage('Gold?'), '');
+  assert.equal(detectQuestionLanguage(''), '');
+  /* Follow-up erbt die Sprache der letzten eindeutigen Frage. */
+  assert.equal(
+    detectHistoryLanguage([
+      { role: 'user', content: 'Wie viel Gold steckt drin?' },
+      { role: 'assistant', content: 'Rund 30 mg.' },
+      { role: 'user', content: 'Und Silber?' },
+    ]),
+    'de'
+  );
+  assert.equal(detectHistoryLanguage([{ role: 'assistant', content: 'How much?' }]), '');
+
+  const germanPrompt = JSON.stringify(
+    buildAskMessages({
+      device: 'Samsung Galaxy S7',
+      question: 'Wie viel Gold steckt im Gerät?',
+      history: [],
+      chunks: selectChunks(bundle, 'Wie viel Gold steckt im Gerät?'),
+      sources: bundle.sources,
+      language: 'de',
+      languageSource: 'question',
+    })
+  );
+  assert.match(germanPrompt, /Antwortsprache: Deutsch \(de\) – erkannt aus der aktuellen Frage/);
+
+  /* Browsersprache: nur gültige BCP-47-Kennungen, sonst App-Fallback. */
+  assert.equal(normalizeLanguage('de-DE'), 'de-de');
+  assert.equal(normalizeLanguage(' pt_BR '), 'pt-br');
+  assert.equal(normalizeLanguage('en-US<script>'), '');
+  assert.equal(normalizeLanguage(''), '');
+  assert.equal(languageLabel('en-US'), 'English');
+  assert.equal(languageLabel('pt-BR'), 'Português');
+  assert.equal(languageLabel('xx-YY'), 'xx-yy');
 });

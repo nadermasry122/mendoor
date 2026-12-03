@@ -169,12 +169,14 @@ function composeWithComponents(classParts, weightG, components) {
     });
   }
 
-  /* Restmasse nach den relativen Anteilen der Geräteklasse aufteilen. */
+  /* Restmasse nach den relativen Anteilen der Geräteklasse aufteilen.
+     Metadaten (Beispiele, Rohstoffe, Recycling, Sondermüll) müssen
+     mitkommen: Sonst kennt die Tabelle bei Geräten mit Datenblatt zwar
+     die Gruppe „Leiterplatten“, aber nicht mehr die darin enthaltenen
+     Rohstoffe — und der Assistent könnte Fragen dazu nicht belegen. */
   for (const part of classParts) {
     composed.push({
-      key: part.key,
-      label: part.label,
-      examples: part.examples,
+      ...part,
       share: (restGrams * part.share) / weightG,
       grams: (restGrams * part.share) / 100,
       basis: 'class',

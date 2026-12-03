@@ -38,6 +38,9 @@ test.describe('Reparaturassistent', () => {
     expect(page.mock.aiRequests).toHaveLength(1);
     expect(page.mock.aiRequests[0].device).toBe('Dell Latitude 5420');
     expect(page.mock.aiRequests[0].question).toBe('Wie öffne ich das Gerät?');
+    /* Antwortsprache ist die Browsersprache, nicht die Sprache der Frage. */
+    const browserLanguage = await page.evaluate(() => navigator.language);
+    expect(page.mock.aiRequests[0].language).toBe(browserLanguage);
     /* Die angezeigte Materialbilanz geht mit jeder Frage mit — sonst
        könnte der Assistent Materialfragen nicht beantworten. */
     expect(page.mock.aiRequests[0].facts.className).toBe('Notebook');
@@ -60,6 +63,16 @@ test.describe('Reparaturassistent', () => {
     expect(sent.facts.parts).toContainEqual(
       expect.objectContaining({ label: 'Sonstige Elektronik' })
     );
+    /* Die komplette Materialtabelle geht mit — inklusive Leiterplatten,
+       Beispielen und den darin enthaltenen Rohstoffen. */
+    const pcb = sent.facts.parts.find((part) => part.label === 'Leiterplatten');
+    expect(pcb).toBeTruthy();
+    expect(pcb.share).toBe(21);
+    expect(pcb.grams).toBeGreaterThan(0);
+    expect(pcb.examples).toContain('Platinen');
+    expect(pcb.contains).toEqual(expect.arrayContaining(['Gold', 'Silber', 'Kupfer']));
+    expect(sent.facts.contains).toEqual(expect.arrayContaining(['Gold', 'Silber']));
+    expect(sent.facts.electronicsShare).toBe(38);
   });
 
   test('Antwort zeigt Einordnung, Schritte, Bild mit Lizenz und Quellen', async ({ page }) => {
@@ -281,5 +294,19 @@ test.describe('Reparaturassistent', () => {
     const request = page.mock.aiRequests[0];
     expect(request.rawText).toContain('Dell');
     expect(request.rawText).toContain('Latitude 5420');
+  });
+});
+
+test.describe('Antwortsprache', () => {
+  /* Browser auf Englisch, Frage auf Deutsch: Die KI muss trotzdem die
+     Browsersprache (en-US) als verbindliche Antwortsprache bekommen. */
+  test.use({ locale: 'en-US' });
+
+  test('Client sendet die Browsersprache (en-US) auch bei deutscher Frage', async ({ page }) => {
+    await gotoResult(page);
+    await openAssistant(page);
+    await ask(page, 'Wie viel Gold steckt in dem Gerät?');
+
+    expect(page.mock.aiRequests.at(-1).language).toBe('en-US');
   });
 });
