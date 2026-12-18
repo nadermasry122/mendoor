@@ -4,6 +4,11 @@ node_modules/
 # build output
 dist/
 
+# Website (Marketingseite, eigener Worker — Build-Artefakte)
+website/dist/
+website/csp.generated.mjs
+website/.wrangler/
+
 # wrangler files
 .wrangler/
 .vite-dev.log

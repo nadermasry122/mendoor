@@ -8,9 +8,22 @@ import { RecentScans } from './RecentScans.jsx';
 import { InspirationRow } from './InspirationRow.jsx';
 
 export function HomeScreen() {
-  const { navigate, recentScans, showToast } = useApp();
+  const { navigate, selectRecent, recentScans, showToast } = useApp();
 
   const openScanner = () => navigate('scanner');
+
+  /*
+   * Ein Eintrag aus „Zuletzt gescannt“ muss das *angeklickte* Gerät
+   * öffnen. `navigate('result')` allein behält den globalen Gerätekontext
+   * (das zuletzt gescannte Gerät) und zeigt deshalb immer dieses an.
+   * `selectRecent` setzt den Gerätenamen, ohne die Historie umzusortieren;
+   * die Navigation schreibt den passenden Slug in die URL.
+   */
+  const handleOpenRecent = (item) => {
+    if (!item?.name) return;
+    selectRecent(item.name);
+    navigate('result');
+  };
 
   const handleNav = (target) => {
     if (target === 'home') navigate('home');
@@ -36,28 +49,34 @@ export function HomeScreen() {
   };
 
   return (
-    <div className="screen">
+    <div className="screen home-screen">
       <div className="scroll">
-        <HeroBanner />
+        <div className="home-layout">
+          <div className="home-hero">
+            <HeroBanner />
+          </div>
 
-        <ScannerBox onClick={openScanner} />
+          <div className="home-scan">
+            <ScannerBox onClick={openScanner} />
+          </div>
 
-        <section className="sec-block">
-          <h2 className="section-label">Kategorien</h2>
-          <CategoryChips />
-        </section>
+          <section className="sec-block home-cats">
+            <h2 className="section-label">Kategorien</h2>
+            <CategoryChips />
+          </section>
 
-        <section className="sec-block">
-          <h2 className="section-title">Zuletzt gescannt</h2>
-          <RecentScans items={recentScans} onOpen={() => navigate('result')} />
-        </section>
+          <section className="sec-block home-recent">
+            <h2 className="section-title">Zuletzt gescannt</h2>
+            <RecentScans items={recentScans} onOpen={handleOpenRecent} />
+          </section>
 
-        <section className="sec-block">
-          <h2 className="section-title">Inspiration</h2>
-          <InspirationRow items={INSPIRATION} onSelect={handleInspiration} />
-        </section>
+          <section className="sec-block home-insp">
+            <h2 className="section-title">Inspiration</h2>
+            <InspirationRow items={INSPIRATION} onSelect={handleInspiration} />
+          </section>
 
-        <div style={{ height: 'var(--gap)' }} />
+          <div className="home-spacer" />
+        </div>
       </div>
 
       <BottomNav active="home" onNavigate={handleNav} onScan={openScanner} />

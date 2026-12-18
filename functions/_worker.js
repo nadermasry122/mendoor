@@ -4,6 +4,8 @@
 
 import { searchArchiveItems, searchWebItems } from './sources.js';
 import { handleAi } from './ai.js';
+import { lookupDeviceSpecs } from './specs.js';
+import { handleHealth } from './health.js';
 import { CORS, json } from './http.js';
 
 export default {
@@ -55,10 +57,61 @@ export default {
       return handleAi(request, env);
     }
 
+    // ── Wikidata-Gerätedaten (ADR D10, Stufe 2) ──
+    if (url.pathname === '/api/specs') {
+      return handleSpecs(request);
+    }
+
+    // ── Statusampel aller Remote-Quellen (FeatureMonitor) ──
+    if (url.pathname === '/api/health') {
+      return handleHealth(request, env, ctx);
+    }
+
     // ── Everything else → static files ──
-    return env.ASSETS.fetch(request);
+    return serveAssetOrApp(request, url, env);
   }
 };
+
+/* Auslieferung der statischen Dateien inklusive SPA-Fallback.
+ *
+ * Client-Routen wie /device/iphone-14-pro/repairguides sind echte Pfade
+ * (ADR C11). Existiert dafür keine Datei, liefert der Worker die
+ * index.html — sonst würden Deep-Links und Reloads mit 404 enden.
+ *
+ * Wichtig: Die Asset-Schicht antwortet auf unbekannte Pfade nicht
+ * zuverlässig mit 404, sondern teils mit einer Weiterleitung auf "/".
+ * Live beobachtet: /scanner → 307 → /, womit jeder Deep-Link und jedes
+ * Reload auf der Startseite landete. Deshalb gilt hier: nur ein echtes
+ * 2xx ist ein Asset-Treffer, alles andere bekommt die App-Shell.
+ *
+ * Ausnahme 304: Der Browser fragt zwischengespeicherte Dateien mit
+ * If-None-Match/If-Modified-Since erneut an (Assets sind auf
+ * `must-revalidate` gesetzt). Ein 304 ist ein Treffer — die Datei liegt
+ * bereits im Cache. Wird er als "Miss" behandelt, bekommt der Browser
+ * stattdessen HTML für ein Bild (bzw. eine Weiterleitung) und zeigt
+ * nur noch den Alt-Text. Genau das passierte beim Zurückkehren auf die
+ * Startseite: /hero.jpg → 304 → App-Shell.
+ */
+async function serveAssetOrApp(request, url, env) {
+  const response = await env.ASSETS.fetch(request);
+  if (response.ok || response.status === 304) return response;
+
+  if (request.method !== 'GET' && request.method !== 'HEAD') return response;
+
+  /* App-Shell immer als frischen 200-Treffer holen: `/` statt
+     `/index.html`, weil die Asset-Schicht /index.html auf / umleitet,
+     und ohne die bedingten Header des ursprünglichen Requests — sonst
+     beantwortet sie auch die Shell mit 304/307. */
+  const headers = new Headers(request.headers);
+  headers.delete('If-None-Match');
+  headers.delete('If-Modified-Since');
+
+  const shellUrl = new URL('/', url);
+  const shellRequest = new Request(shellUrl.toString(), { method: request.method, headers });
+  const shell = await env.ASSETS.fetch(shellRequest);
+
+  return shell.ok ? shell : response;
+}
 
 /* Legacy-MVP-Umschaltung: erkennt u. a. ?version=legacy, ?legacy=1,
    ?utm_content=legacy oder ?utm_campaign=old (siehe fetch-Routing oben). */
@@ -214,6 +267,34 @@ async function handleVision(request, env) {
 }
 
 /* Helper: JSON-Antwort liegt in http.js (mit CORS-Headern). */
+
+/* ══════════════════════════════════════════════
+   /api/specs – technische Gerätedaten aus Wikidata
+
+   Warum Wikidata: offene, CC0-lizenzierte Strukturdaten mit Masse,
+   Abmessungen, Erscheinungsjahr und Hersteller. Kein Schlüssel, keine
+   Registrierung, keine Nutzungsgrenze für diesen Umfang. Der Worker
+   cached 24 h, damit wiederholte Scans desselben Geräts Wikidata nicht
+   belasten (die API bittet ausdrücklich um Zurückhaltung).
+
+   Query: /api/specs?q=iPhone+14+Pro
+   Antwort: { query, found, specs, candidates }
+   ══════════════════════════════════════════════ */
+async function handleSpecs(request) {
+  const url = new URL(request.url);
+  const q = (url.searchParams.get('q') || '').trim();
+
+  if (!q) {
+    return json({ error: 'Missing query parameter "q"' }, 400);
+  }
+
+  try {
+    const result = await lookupDeviceSpecs(q);
+    return json(result);
+  } catch (err) {
+    return json({ error: err.message || 'Wikidata error', query: q, found: false }, 502);
+  }
+}
 
 /* ══════════════════════════════════════════════
    /api/archive – searches the Internet Archive's

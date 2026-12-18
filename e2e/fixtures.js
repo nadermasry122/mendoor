@@ -87,6 +87,57 @@ export function guideDetailPayload() {
   };
 }
 
+export function specsPayload(device = DEVICE) {
+  /* Fixture bleibt plausibel: Smartphone-Maße für Smartphones,
+     Notebook-Maße für den Standardfall Dell Latitude 5420. */
+  const phone = /iphone|galaxy|pixel|fairphone/i.test(device);
+  return {
+    query: device,
+    found: true,
+    score: 1,
+    specs: {
+      qid: phone ? 'Q113800722' : 'Q106659576',
+      label: device,
+      description: phone ? 'smartphone by Apple' : 'business laptop model',
+      massG: phone ? 206 : 1520,
+      heightMm: phone ? 148 : 323,
+      widthMm: phone ? 72 : 220,
+      thicknessMm: phone ? 7.9 : 20,
+      releaseYear: phone ? 2022 : 2021,
+      manufacturer: phone ? 'Apple' : 'Dell',
+      wikidataUrl: phone
+        ? 'https://www.wikidata.org/wiki/Q113800722'
+        : 'https://www.wikidata.org/wiki/Q106659576',
+    },
+    candidates: [],
+  };
+}
+
+/* Ohne Wikidata-Treffer: die App muss dann auf Datenblatt/Klasse zurückfallen. */
+export function specsEmptyPayload(device = DEVICE) {
+  return { query: device, found: false, specs: null, candidates: [] };
+}
+
+/* Statusampel des Workers (functions/health.js). */
+export function healthPayload(overrides = {}) {
+  const up = () => ({ status: 'up', reason: null, latencyMs: 12 });
+  return {
+    version: 1,
+    checkedAt: new Date().toISOString(),
+    durationMs: 20,
+    cached: false,
+    features: {
+      guides: up(),
+      specs: up(),
+      archive: up(),
+      websearch: up(),
+      ai: up(),
+      vision: up(),
+      ...overrides,
+    },
+  };
+}
+
 export function archivePayload() {
   return {
     query: DEVICE,
@@ -169,6 +220,15 @@ export function answerPayload(overrides = {}) {
         license: 'CC BY-NC-SA 3.0',
         attribution: 'iFixit',
       },
+      {
+        id: 'app-material',
+        type: 'app',
+        title: 'Materialbilanz Notebook (App-Daten)',
+        url: 'https://doi.org/10.5281/zenodo.14718719',
+        number: 2,
+        license: '',
+        attribution: 'mendooR',
+      },
     ],
     images: [],
     deviceHint: null,
@@ -212,6 +272,11 @@ export const test = base.extend({
       emptyGuides: false,
       emptyArchive: false,
       emptyWeb: false,
+      emptySpecs: false,
+      failSpecs: false,
+      failHealth: false,
+      health: {},
+      healthCalls: 0,
       answer: () => answerPayload(),
     };
     page.mock = mock;
@@ -229,6 +294,17 @@ export const test = base.extend({
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) })
     );
 
+    /* Statusampel: standardmäßig alles grün, per mock.health steuerbar. */
+    await page.route('**/api/health**', (route) => {
+      mock.healthCalls += 1;
+      if (mock.failHealth) return route.abort('failed');
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(healthPayload(mock.health)),
+      });
+    });
+
     await page.route('**/api/vision**', async (route) => {
       mock.visionCalls += 1;
       if (mock.failVision) {
@@ -242,6 +318,24 @@ export const test = base.extend({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(visionPayload()),
+      });
+    });
+
+    await page.route('**/api/specs**', (route) => {
+      if (mock.failSpecs) {
+        return route.fulfill({
+          status: 502,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Wikidata error' }),
+        });
+      }
+      const device = new URL(route.request().url()).searchParams.get('q') || DEVICE;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          mock.emptySpecs ? specsEmptyPayload(device) : specsPayload(device)
+        ),
       });
     });
 
@@ -326,13 +420,27 @@ export const test = base.extend({
       });
     });
 
-    await page.route('https://www.ifixit.com/api/2.0/guides/**', (route) =>
-      route.fulfill({
+    await page.route('https://www.ifixit.com/api/2.0/guides/**', (route) => {
+      /* Titel passend zur angefragten ID — so verhält sich der Mock wie die
+         echte API und die URL-Kanonisierung ist prüfbar. */
+      const id = Number((route.request().url().match(/guides\/(\d+)/) || [])[1]);
+      const titles = {
+        111: 'Dell Latitude 5420 Akku austauschen',
+        112: 'Dell Latitude 5420 Tastatur austauschen',
+      };
+      const base = guideDetailPayload();
+      const payload = {
+        ...base,
+        guideid: id || base.guideid,
+        title: titles[id] || base.title,
+        url: id ? `https://www.ifixit.com/Guide/${id}` : base.url,
+      };
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(guideDetailPayload()),
-      })
-    );
+        body: JSON.stringify(payload),
+      });
+    });
 
     await use(page);
   },

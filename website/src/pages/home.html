@@ -1,0 +1,246 @@
+<section class="hero-home">
+  <div class="container hero-home__grid">
+    <div class="hero-home__copy">
+      <p class="eyebrow"><span class="eyebrow__dot"></span>MVP · Bachelorarbeit · browserbasiert</p>
+      <h1>Aus alt mach neu.<br><span class="text-primary">Ohne Recherche-Marathon.</span></h1>
+      <p class="lead">mendooR erkennt dein Elektrogerät am Typenschild und bündelt Reparaturanleitungen, Ersatzteilwissen und Reuse-Ideen an einem Ort. Ein Scan statt zwanzig offener Tabs.</p>
+      <div class="cta-row">
+        <a class="btn btn--primary" href="{{APP_URL}}" target="_blank" rel="noopener noreferrer">mendooR starten {{icon:arrowUpRight}}</a>
+        <a class="btn btn--ghost" href="/so-funktioniert-es/">So funktioniert's {{icon:arrowRight}}</a>
+      </div>
+      <ul class="hero-facts" aria-label="Voraussetzungen">
+        <li>{{icon:check}} Kein Konto nötig</li>
+        <li>{{icon:check}} Keine Installation</li>
+        <li>{{icon:check}} Läuft im Browser</li>
+      </ul>
+    </div>
+
+    <div class="hero-home__visual">
+      <figure class="hero-photo">
+        <img src="/assets/hero.jpg" alt="Werkzeuge und Elektronikbauteile auf einer Werkbank – Sinnbild für Reparieren statt Wegwerfen" width="1200" height="1800" fetchpriority="high" decoding="async">
+        <figcaption>Reparieren beginnt mit der richtigen Information.</figcaption>
+      </figure>
+
+      <div class="phone-mock" role="img" aria-label="Schematische Darstellung der mendooR-App: Ein Typenschild wird gescannt, das Gerät erkannt und Reparaturquellen werden angezeigt.">
+        <div class="phone-mock__notch"></div>
+        <div class="phone-mock__screen">
+          <div class="phone-mock__top">
+            <span class="phone-mock__back">{{icon:chevronRight}}</span>
+            <span class="phone-mock__title">Gerät scannen</span>
+            <span class="phone-mock__flash"></span>
+          </div>
+          <div class="scan-frame">
+            <span class="scan-frame__corner scan-frame__corner--tl"></span>
+            <span class="scan-frame__corner scan-frame__corner--tr"></span>
+            <span class="scan-frame__corner scan-frame__corner--bl"></span>
+            <span class="scan-frame__corner scan-frame__corner--br"></span>
+            <span class="scan-frame__line"></span>
+          </div>
+          <p class="phone-mock__hint">Typenschild in den Rahmen halten</p>
+          <div class="mock-result">
+            <span class="mock-result__icon">{{icon:scan}}</span>
+            <span class="mock-result__body">
+              <strong>Dell Latitude 5420</strong>
+              <small>Gerät erkannt · Quellen werden gebündelt</small>
+            </span>
+          </div>
+          <div class="mock-source-row">
+            <span class="pill pill--accent">{{icon:book}} Anleitung</span>
+            <span class="pill">{{icon:archive}} Archiv</span>
+            <span class="pill">{{icon:search}} Websuche</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--muted" aria-labelledby="problem-title">
+  <div class="container split">
+    <div class="split__copy">
+      <p class="eyebrow">Warum es mendooR gibt</p>
+      <h2 id="problem-title">Reparieren scheitert selten am Willen. Meistens an der Recherche.</h2>
+      <p>Ein altes Laptop, ein defekter Kühlschrank, ein ausrangiertes Smartphone: Die Information, ob sich eine Reparatur lohnt, steckt oft verteilt in Hersteller-PDFs, Foren, Videotutorials und Archivscans. Wer nur wissen will, ob ein Akku tauschbar ist, landet in einem Rechercheprojekt.</p>
+      <p>mendooR dreht die Reihenfolge um: erst das Gerät identifizieren, dann die passenden Quellen bündeln – und erst danach entscheiden, ob Reparatur, Wiederverwendung oder fachgerechte Entsorgung der nächste Schritt ist.</p>
+      <a class="text-link" href="/produkt/">Alle Funktionen ansehen {{icon:arrowRight}}</a>
+    </div>
+    <div class="stat-grid" aria-label="Elektroschrott in Zahlen">
+      <div class="stat">
+        <strong>62 Mrd. kg</strong>
+        <span>Elektroschrott fielen 2022 weltweit an.</span>
+      </div>
+      <div class="stat">
+        <strong>22,3 %</strong>
+        <span>davon wurden fachgerecht recycelt.</span>
+      </div>
+      <div class="stat stat--accent">
+        <strong>1 Scan</strong>
+        <span>statt einer unübersichtlichen Recherche-Kaskade.</span>
+      </div>
+    </div>
+  </div>
+  <p class="container source-note">Quelle: Global E-waste Monitor 2024 (ITU/UNITAR). Die Zahlen beschreiben das globale Problem, nicht den Effekt von mendooR.</p>
+</section>
+
+<section class="section" aria-labelledby="steps-title">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow">In drei Schritten</p>
+      <h2 id="steps-title">Vom Etikett zur Entscheidung.</h2>
+      <p class="section-head__lead">Kein langer Onboarding-Prozess. Der Scan ist der Einstieg, die Bestätigung schafft Kontrolle, die Ergebnisansicht bündelt die Optionen.</p>
+    </div>
+    <ol class="step-grid">
+      <li class="step-card">
+        <span class="step-card__num">01</span>
+        <span class="step-card__icon">{{icon:camera}}</span>
+        <h3>Typenschild scannen</h3>
+        <p>Kamera auf das Etikett halten. mendooR liest Modellcode, Produktlinie und Herstellerhinweise aus – ohne dass du Codes abtippen musst.</p>
+      </li>
+      <li class="step-card">
+        <span class="step-card__num">02</span>
+        <span class="step-card__icon">{{icon:check}}</span>
+        <h3>Vorschlag bestätigen</h3>
+        <p>Die App schlägt mögliche Modelle vor, statt blind zu raten. Du wählst das richtige Modell aus oder korrigierst die Bezeichnung von Hand.</p>
+      </li>
+      <li class="step-card">
+        <span class="step-card__num">03</span>
+        <span class="step-card__icon">{{icon:book}}</span>
+        <h3>Quellen nutzen</h3>
+        <p>Anleitungen, Archivscans, Websuche und – auf Wunsch – ein quellenbasierter KI-Assistent stehen gebündelt für dein Gerät bereit.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section section--dark" aria-labelledby="features-title">
+  <div class="container">
+    <div class="section-head section-head--light">
+      <p class="eyebrow">Was mendooR bündelt</p>
+      <h2 id="features-title">Ein Gerät. Mehrere Wege. Eine klare Oberfläche.</h2>
+      <p class="section-head__lead">Die App sammelt nicht einfach Links. Sie ordnet Quellen nach Aufgabe: reparieren, nachlesen, nachfragen, weiterverwenden oder sicher entsorgen.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature-card">
+        <span class="feature-card__icon">{{icon:wrench}}</span>
+        <h3>Reparatur &amp; Community</h3>
+        <p>Anleitungen mit Deutsch-Bevorzugung und kuratierte Community-Suchen für Erfahrungswissen.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-card__icon">{{icon:archive}}</span>
+        <h3>Handbücher aus dem Archiv</h3>
+        <p>Scans und Bedienungsanleitungen aus öffentlichen Archiven – besonders nützlich für ältere Geräte.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-card__icon">{{icon:search}}</span>
+        <h3>Passende Websuche</h3>
+        <p>Herstellerhandbücher, PDFs und Reparaturseiten werden bevorzugt. Shops und Preisvergleiche stehen nicht im Vordergrund.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-card__icon">{{icon:sparkle}}</span>
+        <h3>KI-Assistent mit Belegen</h3>
+        <p>Der Assistent antwortet auf Basis der gefundenen Quellen, nennt Schritte und sagt, wenn eine Information fehlt.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-card__icon">{{icon:recycle}}</span>
+        <h3>Reuse-Ideen</h3>
+        <p>Altes Handy als Dashcam, Laptop als Homeserver, Kamera weiterverwenden: kuratierte Ideen mit Bedarf, Schritten und Sicherheitshinweisen.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-card__icon">{{icon:shield}}</span>
+        <h3>Sicherheit mitgedacht</h3>
+        <p>Kein Konto, keine Werbe-Profile und kein Verkauf deiner Daten. Sensible Angaben werden vor der KI-Anfrage entfernt.</p>
+      </article>
+    </div>
+    <div class="section-cta">
+      <a class="btn btn--light" href="/produkt/">Produkt im Detail {{icon:arrowRight}}</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="security-teaser-title">
+  <div class="container split split--reverse">
+    <div class="security-panel">
+      <span class="security-panel__icon">{{icon:lock}}</span>
+      <h3>Kein Schlüssel im Browser.</h3>
+      <p>Zugangsdaten für externe Dienste bleiben auf dem Server. Der Browser bekommt sie nicht zu sehen. Die Website selbst ist statisch, setzt keine Cookies und lädt keine Tracking-Skripte.</p>
+      <ul class="check-list">
+        <li>{{icon:check}} Keine Cookies, kein Analytics</li>
+        <li>{{icon:check}} Keine Formulare, die Daten an uns senden</li>
+        <li>{{icon:check}} Externe Links öffnen in einem neuen Tab</li>
+      </ul>
+      <a class="text-link" href="/sicherheit/">Sicherheit &amp; Datenschutz {{icon:arrowRight}}</a>
+    </div>
+    <div class="split__copy">
+      <p class="eyebrow">Sicherheit ist kein Bonus</p>
+      <h2 id="security-teaser-title">Transparenz ist Teil des Produkts.</h2>
+      <p>mendooR ist ein öffentlich erreichbares Angebot. „Niemand kommt rein“ wäre die falsche Versprechung. Was wir tun können: keine Geheimnisse ausliefern, Daten minimieren und Grenzen offen benennen.</p>
+      <p>Die Marketingseite verzichtet deshalb auf unnötige Drittanbieter, Tracking und versteckte Datenflüsse. Die App trennt öffentliche Inhalte von serverseitigen Zugangsdaten.</p>
+      <p class="callout callout--warn">{{icon:info}} <strong>Kein Sicherheitsversprechen:</strong> Auch eine gehärtete Website ist kein Beweis für absolute Sicherheit. Verantwortungsvolle Offenlegung ist ausdrücklich willkommen.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section--muted" aria-labelledby="audience-title">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow">Für wen</p>
+      <h2 id="audience-title">Gemacht für Menschen, die Geräte nicht sofort wegwerfen.</h2>
+    </div>
+    <div class="audience-grid">
+      <article class="audience-card">
+        <span class="audience-card__icon">{{icon:users}}</span>
+        <h3>Selbstreparatur</h3>
+        <p>Du willst wissen, ob ein Akku, eine Tastatur oder ein Display tauschbar ist – und welche Anleitung wirklich zu deinem Modell passt.</p>
+      </article>
+      <article class="audience-card">
+        <span class="audience-card__icon">{{icon:leaf}}</span>
+        <h3>Wiederverwendung</h3>
+        <p>Du suchst eine zweite Aufgabe für ein funktionierendes Altgerät, statt es zu entsorgen.</p>
+      </article>
+      <article class="audience-card">
+        <span class="audience-card__icon">{{icon:book}}</span>
+        <h3>Dokumentation</h3>
+        <p>Du brauchst ein Handbuch oder eine Archivquelle für ein Gerät, das offiziell längst nicht mehr supportet wird.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="faq-teaser-title">
+  <div class="container split">
+    <div class="split__copy">
+      <p class="eyebrow">Häufige Fragen</p>
+      <h2 id="faq-teaser-title">Kurz beantwortet.</h2>
+      <p>Von Datenverarbeitung bis zu den Grenzen der KI: Die wichtigsten Fragen stehen offen auf der FAQ-Seite.</p>
+      <a class="btn btn--ghost" href="/faq/">Alle Fragen ansehen {{icon:arrowRight}}</a>
+    </div>
+    <div class="mini-faq">
+      <details class="faq-item">
+        <summary><span>Brauche ich ein Konto?</span>{{icon:chevronRight}}</summary>
+        <div class="faq-answer"><p>Nein. mendooR läuft im Browser, ohne Registrierung und ohne Installation.</p></div>
+      </details>
+      <details class="faq-item">
+        <summary><span>Ist die KI immer richtig?</span>{{icon:chevronRight}}</summary>
+        <div class="faq-answer"><p>Nein. Antworten sind quellenbasiert, können aber Lücken haben. Prüfe sicherheitsrelevante Schritte selbst.</p></div>
+      </details>
+      <details class="faq-item">
+        <summary><span>Was passiert mit meinen Fotos?</span>{{icon:chevronRight}}</summary>
+        <div class="faq-answer"><p>Das Bild wird nur zur Erkennung des Geräts verarbeitet. Es wird kein Nutzerkonto angelegt. Mehr dazu steht in der Datenschutz-Übersicht.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="container cta-band__inner">
+    <div>
+      <p class="eyebrow eyebrow--light">Bereit für den ersten Scan?</p>
+      <h2>Dein Altgerät hat mehr als einen Weg.</h2>
+      <p>Öffne mendooR im Browser, halte die Kamera auf das Typenschild und finde heraus, was als Nächstes möglich ist.</p>
+    </div>
+    <div class="cta-band__actions">
+      <a class="btn btn--light" href="{{APP_URL}}" target="_blank" rel="noopener noreferrer">mendooR starten {{icon:arrowUpRight}}</a>
+      <a class="btn btn--outline-light" href="/so-funktioniert-es/">Ablauf ansehen</a>
+    </div>
+  </div>
+</section>

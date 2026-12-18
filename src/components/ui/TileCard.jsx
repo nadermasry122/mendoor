@@ -6,7 +6,7 @@ import { Icon } from './Icon.jsx';
  * Foren" im Ergebnis). Einheitliches Padding und einheitliches Icon-Feld;
  * das Icon ist einfarbig (erbt `currentColor`).
  */
-export function TileCard({ icon, title, subtitle, onClick, className = '' }) {
+export function TileCard({ icon, title, subtitle, description, onClick, className = '' }) {
   return (
     <button className={`tile-card ${className}`.trim()} onClick={onClick}>
       <span className="tile-icon" aria-hidden="true">
@@ -14,6 +14,7 @@ export function TileCard({ icon, title, subtitle, onClick, className = '' }) {
       </span>
       <span className="tile-title">{title}</span>
       {subtitle && <span className="tile-meta">{subtitle}</span>}
+      {description && <span className="tile-desc">{description}</span>}
     </button>
   );
 }

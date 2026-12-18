@@ -1,0 +1,56 @@
+<section class="page-hero">
+  <div class="container page-hero__inner">
+    <nav class="breadcrumbs" aria-label="Brotkrumen">
+      <ol>
+        <li><a href="/">Start</a></li>
+        <li aria-current="page">FAQ</li>
+      </ol>
+    </nav>
+    <p class="eyebrow">Häufige Fragen</p>
+    <h1>Was du über mendooR wissen solltest.</h1>
+    <p class="lead">Kurze, ehrliche Antworten zu Funktion, Datenverarbeitung, Grenzen und Sicherheit. Wenn etwas fehlt, schreib uns.</p>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="faq-title">
+  <div class="container faq-layout">
+    <div class="faq-layout__main">
+      <h2 id="faq-title" class="sr-only">Fragen und Antworten</h2>
+      {{FAQ_ITEMS}}
+    </div>
+    <aside class="faq-aside" aria-label="Weiterführende Links">
+      <div class="aside-card">
+        <span class="aside-card__icon">{{icon:shield}}</span>
+        <h3>Sicherheit im Detail</h3>
+        <p>Wie mendooR Schlüssel, Daten und KI-Aufrufe behandelt – ohne absolute Versprechen.</p>
+        <a class="text-link" href="/sicherheit/">Zur Sicherheitsseite {{icon:arrowRight}}</a>
+      </div>
+      <div class="aside-card">
+        <span class="aside-card__icon">{{icon:book}}</span>
+        <h3>Quellen &amp; Transparenz</h3>
+        <p>Welche Quellen die App nutzt und wo ihre Grenzen liegen.</p>
+        <a class="text-link" href="/quellen/">Quellen ansehen {{icon:arrowRight}}</a>
+      </div>
+      <div class="aside-card">
+        <span class="aside-card__icon">{{icon:mail}}</span>
+        <h3>Noch eine Frage?</h3>
+        <p>Schreib uns eine E-Mail. Sicherheitsrelevante Hinweise werden bevorzugt behandelt.</p>
+        <a class="text-link" href="mailto:{{EMAIL}}">{{EMAIL}} {{icon:arrowUpRight}}</a>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="container cta-band__inner">
+    <div>
+      <p class="eyebrow eyebrow--light">Direkt ausprobieren</p>
+      <h2>Die meisten Fragen beantwortet ein Scan.</h2>
+      <p>Öffne mendooR, halte ein Typenschild vor die Kamera und sieh dir die Ergebnisansicht an.</p>
+    </div>
+    <div class="cta-band__actions">
+      <a class="btn btn--light" href="{{APP_URL}}" target="_blank" rel="noopener noreferrer">mendooR starten {{icon:arrowUpRight}}</a>
+      <a class="btn btn--outline-light" href="/so-funktioniert-es/">Ablauf ansehen</a>
+    </div>
+  </div>
+</section>

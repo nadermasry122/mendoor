@@ -1,17 +1,25 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
+import { useServices } from '../../context/ServicesContext.jsx';
 import { useCamera } from '../../hooks/useCamera.js';
-import { DEBUG_MODE, recognizeImage } from '../../lib/api.js';
+import { DEBUG_MODE } from '../../lib/runtime.js';
 import { canvasToBase64Jpeg, captureSharpestFrame } from '../../lib/capture.js';
 import { extractCandidates, filterToTypePlate, isRealText } from '../../lib/classify.js';
 import { Icon } from '../ui/Icon.jsx';
+import { FeatureStatusDot } from '../ui/FeatureStatusDot.jsx';
 import { OcrSheet } from './OcrSheet.jsx';
 import { DebugPanel } from './DebugPanel.jsx';
 
 export function ScannerScreen() {
-  const { navigate, openDevice, showToast } = useApp();
+  const { navigate, goBack, openDevice, selectRecent, probeServices, showToast, recentScans } = useApp();
+  const { vision } = useServices();
   const camera = useCamera();
   const { videoRef, error, ready, capabilities, torchOn, zoom } = camera;
+
+  /* Beim Öffnen den OCR-Dienst prüfen, damit die Ampel aussagekräftig ist. */
+  useEffect(() => {
+    probeServices();
+  }, [probeServices]);
 
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -67,7 +75,7 @@ export function ScannerScreen() {
       const base64 = await canvasToBase64Jpeg(canvas, 0.85);
 
       setStatus('Text wird erkannt …');
-      const data = await recognizeImage(base64, DEBUG_MODE);
+      const data = await vision.recognize(base64, { debug: DEBUG_MODE });
       setBusy(false);
 
       if (DEBUG_MODE) {
@@ -87,7 +95,7 @@ export function ScannerScreen() {
       showToast('Erkennung fehlgeschlagen – bitte manuell eingeben');
       setSheet({ raw: '', candidates: [] });
     }
-  }, [videoRef, showToast, presentResult]);
+  }, [videoRef, showToast, presentResult, vision]);
 
   const handleConfirm = (device) => {
     if (!device || !device.trim()) {
@@ -106,6 +114,11 @@ export function ScannerScreen() {
   /* Manuelle Eingabe ist jederzeit erreichbar — auch ohne Kameraberechtigung. */
   const openManual = () => setSheet({ manual: true, raw: '', candidates: [] });
 
+  const openRecent = (item) => {
+    selectRecent(item.name);
+    navigate('result');
+  };
+
   const onFlip = () => showToast(camera.flip());
   const onLens = async () => showToast(await camera.cycleLens());
   const onTorch = async () => {
@@ -115,14 +128,15 @@ export function ScannerScreen() {
 
   return (
     <div className="screen scanner-screen">
-      <video
-        ref={videoRef}
-        className="cam-video"
-        autoPlay
-        playsInline
-        muted
-        onClick={handleVideoTap}
-      />
+      <div className="cam-frame">
+        <video
+          ref={videoRef}
+          className="cam-video"
+          autoPlay
+          playsInline
+          muted
+          onClick={handleVideoTap}
+        />
 
       {/* Bühne: Rahmen + Hinweis, zentriert im verbleibenden Raum. Pointer-Events
           sind aus, damit Tippen weiterhin den Fokus auf das Video setzt. */}
@@ -145,10 +159,13 @@ export function ScannerScreen() {
       )}
 
       <div className="cam-topbar">
-        <button className="icon-btn" onClick={() => navigate('home')} aria-label="Zurück">
+        <button className="icon-btn" onClick={() => goBack('home')} aria-label="Zurück">
           <Icon name="arrowLeft" size={18} weight="bold" />
         </button>
         <div className="cam-topbar__right">
+          <span className="cam-status">
+            <FeatureStatusDot feature="vision" showLabel />
+          </span>
           {capabilities.torch && (
             <button
               className={`icon-btn ${torchOn ? 'active' : ''}`}
@@ -221,6 +238,43 @@ export function ScannerScreen() {
           <p>{status}</p>
         </div>
       )}
+      </div>
+
+      <aside className="cam-side" aria-label="Scan-Hilfe">
+        <div className="cam-side__card">
+          <h2 className="cam-side__title">Typenschild scannen</h2>
+          <ul className="cam-side__list">
+            <li>Etikett vollständig in den Rahmen halten.</li>
+            <li>Gleichmäßig beleuchten, Spiegelungen vermeiden.</li>
+            <li>Abstand halten, bis der Text scharf ist.</li>
+          </ul>
+        </div>
+
+        <div className="cam-side__card">
+          <h2 className="cam-side__title">Zuletzt gescannt</h2>
+          {recentScans.length > 0 ? (
+            <div className="cam-side__recent">
+              {recentScans.map((item) => (
+                <button
+                  key={item.id}
+                  className="cam-side__recent-item"
+                  onClick={() => openRecent(item)}
+                >
+                  <span className="cam-side__recent-icon" aria-hidden="true">
+                    <Icon name={item.icon || 'smartphone'} size={16} />
+                  </span>
+                  <span className="cam-side__recent-body">
+                    <strong>{item.name}</strong>
+                    <span>{item.meta}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="cam-side__empty">Noch keine Scans. Das erste Gerät erscheint hier.</p>
+          )}
+        </div>
+      </aside>
 
       <OcrSheet
         open={Boolean(sheet)}

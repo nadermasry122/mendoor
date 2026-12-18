@@ -1,93 +1,76 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { DEMO_DEVICE } from '../constants/content.js';
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { AppContainer } from '../core/AppContainer.js';
+import { ServicesContext } from './ServicesContext.jsx';
 
+/*
+ * AppContext — React-Adapter über der Kernschicht.
+ *
+ * Die eigentliche Logik liegt in src/core (objektorientiert, ohne React):
+ * NavigationService, DeviceSession, FeatureStatusStore, FeatureMonitor,
+ * ToastService und die Dienste. Dieser Provider instanziiert die
+ * Kompositionswurzel genau einmal, abonniert die Snapshots und stellt
+ * den Komponenten die gewohnte API zur Verfügung.
+ */
 const AppContext = createContext(null);
 
 /*
- * Zentraler App-Zustand: Navigation (screenzustandsbasiert — keine
- * URL-Routen, damit das bestehende Worker-Deployment unverändert bleibt),
- * das aktuell gewählte Gerät, die letzten Scans und der Toast.
+ * Die Kompositionswurzel lebt genau einmal pro Seite. Als Modul-Singleton,
+ * damit auch ein React-StrictMode-Doppel-Mount oder ein HMR-Update keine
+ * zweite Navigation (doppelte popstate-Listener) erzeugt.
  */
+let containerSingleton = null;
+function getContainer() {
+  if (containerSingleton === null) {
+    containerSingleton = new AppContainer({
+      window: typeof window !== 'undefined' ? window : null,
+    });
+  }
+  return containerSingleton;
+}
+
 export function AppProvider({ children }) {
-  const [screen, setScreen] = useState('home');
-  const [params, setParams] = useState({});
-  /* Gerätekontext (ADR D9): Name ist maßgeblich, dazu kommt der bereinigte
-     Typenschild-Text aus dem Scan — nur im Speicher, nicht persistiert. */
-  const [deviceContext, setDeviceContext] = useState({
-    name: DEMO_DEVICE,
-    rawText: '',
-    candidates: [],
-  });
-  const currentDevice = deviceContext.name;
-  const [recentScans, setRecentScans] = useState([]);
-  const [toast, setToast] = useState(null);
-  const toastTimer = useRef(null);
+  const container = getContainer();
 
-  const navigate = useCallback((next, nextParams = {}) => {
-    setParams(nextParams);
-    setScreen(next);
-  }, []);
+  const route = useSyncExternalStore(container.navigation.subscribe, container.navigation.getSnapshot);
+  const session = useSyncExternalStore(container.devices.subscribe, container.devices.getSnapshot);
+  const toast = useSyncExternalStore(container.toast.subscribe, container.toast.getSnapshot);
 
-  const showToast = useCallback((message) => {
-    setToast(message);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2400);
-  }, []);
-
-  /*
-   * Bestätigtes Gerät übernehmen (aus OCR oder manueller Eingabe).
-   * Das Gerät wird als letzter Scan gemerkt; Duplikate werden nach oben
-   * gezogen statt mehrfach gelistet.
-   *
-   * `meta.rawText` ist der bereinigte Typenschild-Text (ADR D9); er bleibt
-   * bewusst nur im Speicher, damit keine Seriennummern persistiert werden.
-   */
-  const openDevice = useCallback((name, meta = {}) => {
-    const trimmed = String(name || '').trim();
-    if (!trimmed) return;
-
-    setDeviceContext({
-      name: trimmed,
-      rawText: String(meta.rawText || '').slice(0, 2000),
-      candidates: Array.isArray(meta.candidates) ? meta.candidates.slice(0, 8) : [],
-    });
-    setRecentScans((prev) => {
-      const entry = { id: `${trimmed}-${Date.now()}`, name: trimmed, icon: 'smartphone', meta: 'Erkannt via Scan' };
-      const withoutDupe = prev.filter((r) => r.name !== trimmed);
-      return [entry, ...withoutDupe].slice(0, 5);
-    });
-  }, []);
-
-  /* Nachträgliche Korrektur (ADR D9, Geräte-Gegenprobe): übernimmt den
-     vom Assistenten vorgeschlagenen Namen und behält den Typenschild-Text. */
-  const updateDevice = useCallback((name) => {
-    const trimmed = String(name || '').trim();
-    if (!trimmed) return;
-    setDeviceContext((prev) => ({ ...prev, name: trimmed }));
-    setRecentScans((prev) => {
-      const entry = { id: `${trimmed}-${Date.now()}`, name: trimmed, icon: 'smartphone', meta: 'Korrigiert' };
-      const withoutDupe = prev.filter((r) => r.name !== trimmed);
-      return [entry, ...withoutDupe].slice(0, 5);
-    });
-  }, []);
+  useEffect(() => {
+    container.probeCurrentRoute();
+  }, [container]);
 
   const value = useMemo(
     () => ({
-      screen,
-      params,
-      navigate,
-      currentDevice,
-      deviceContext,
-      openDevice,
-      updateDevice,
-      recentScans,
+      screen: route.screen,
+      params: route.params,
+      navigate: container.navigation.navigate,
+      goBack: container.navigation.goBack,
+      canonicalizeGuide: container.navigation.canonicalizeGuide,
+      currentDevice: session.name,
+      deviceContext: {
+        name: session.name,
+        rawText: session.rawText,
+        candidates: session.candidates,
+      },
+      recentScans: session.recentScans,
+      openDevice: container.openDevice,
+      updateDevice: container.updateDevice,
+      selectRecent: container.selectRecent,
+      probeServices: container.probeServices,
+      status: container.status,
+      registry: container.registry,
+      services: container.services,
       toast,
-      showToast,
+      showToast: container.toast.show,
     }),
-    [screen, params, navigate, currentDevice, deviceContext, openDevice, updateDevice, recentScans, toast, showToast]
+    [route, session, toast, container]
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <ServicesContext.Provider value={container}>
+      <AppContext.Provider value={value}>{children}</AppContext.Provider>
+    </ServicesContext.Provider>
+  );
 }
 
 export function useApp() {

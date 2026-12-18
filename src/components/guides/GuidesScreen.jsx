@@ -1,27 +1,37 @@
 import { useApp } from '../../context/AppContext.jsx';
-import { searchGuidesForDevice } from '../../lib/api.js';
+import { useServices } from '../../context/ServicesContext.jsx';
 import { useAsyncData } from '../../hooks/useAsyncData.js';
 import { ScreenHeader } from '../ui/ScreenHeader.jsx';
+import { FeatureStatusDot } from '../ui/FeatureStatusDot.jsx';
 import { SkeletonList } from '../ui/Skeleton.jsx';
 import { StateBox } from '../ui/StateBox.jsx';
 import { GuideCard } from './GuideCard.jsx';
+import { guideSlugFromTitle } from '../../lib/routing.js';
 
 export function GuidesScreen() {
-  const { currentDevice, navigate } = useApp();
-  const { status, data: guides, reload } = useAsyncData(
-    () => searchGuidesForDevice(currentDevice),
+  const { currentDevice, navigate, goBack } = useApp();
+  const { guides } = useServices();
+  const { status, data: results, reload } = useAsyncData(
+    () => guides.searchForDevice(currentDevice),
     [currentDevice]
   );
 
-  const openGuide = (id) => navigate('guideDetail', { guideId: id });
+  /* Der Titel wandert als lesbarer Slug in die URL; die ID bleibt
+     maßgeblich (siehe lib/routing.js). */
+  const openGuide = (guide) =>
+    navigate('guideDetail', {
+      guideId: guide.guideid,
+      guideSlug: guideSlugFromTitle(guide.title, currentDevice),
+    });
 
   return (
-    <div className="screen">
+    <div className="screen guides-screen">
       <ScreenHeader
-        onBack={() => navigate('result')}
+        onBack={() => goBack('result')}
         title="Repairguides"
         subtitle={currentDevice}
-        badge={status === 'ready' && guides.length > 0 ? 'iFixit' : null}
+        badge={status === 'ready' && results.length > 0 ? 'iFixit' : null}
+        right={<FeatureStatusDot feature="guides" />}
       />
 
       <div className="scroll guides-list">
@@ -42,7 +52,7 @@ export function GuidesScreen() {
           </StateBox>
         )}
 
-        {status === 'ready' && guides.length === 0 && (
+        {status === 'ready' && results.length === 0 && (
           <StateBox
             icon="search"
             title="Keine Anleitungen gefunden"
@@ -67,8 +77,8 @@ export function GuidesScreen() {
         )}
 
         {status === 'ready' &&
-          guides.map((guide) => (
-            <GuideCard key={guide.guideid} guide={guide} onOpen={() => openGuide(guide.guideid)} />
+          results.map((guide) => (
+            <GuideCard key={guide.guideid} guide={guide} onOpen={() => openGuide(guide)} />
           ))}
       </div>
     </div>
