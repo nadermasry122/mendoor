@@ -53,26 +53,49 @@ export function ResultScreen() {
 
             <div className="menu-list">
               <MenuItem
-                icon="clipboard"
-                title="Einzelheiten"
-                subtitle="Technische Daten und Materialien"
-                status={<FeatureStatusDot feature="specs" />}
-                onClick={() => navigate('details')}
-              />
-              <MenuItem
-                icon="flask"
-                title="Zusammensetzung"
-                subtitle="Verbaute Materialien & Rohstoffe"
-                status={<FeatureStatusDot feature="materials" />}
-                onClick={() => navigate('materials')}
-              />
-              <MenuItem
                 icon="wrench"
                 title="Repairguides"
                 subtitle="Community-Anleitungen von iFixit"
                 status={<FeatureStatusDot feature="guides" />}
                 onClick={() => navigate('guides')}
               />
+
+              <MenuItem
+                icon="clipboard"
+                title="Einzelheiten"
+                subtitle="Technische Daten & Materialzusammensetzung"
+                status={<FeatureStatusDot feature="specs" />}
+                onClick={() => navigate('details')}
+              />
+
+              <Disclosure
+                id="webarchive"
+                icon="globe"
+                title="Web-Suche & Archiv"
+                subtitle="Fachartikel und alte Bedienungsanleitungen"
+                status={
+                  <>
+                    <FeatureStatusDot feature="archive" />
+                    <FeatureStatusDot feature="websearch" />
+                  </>
+                }
+                open={openPanel === 'webarchive'}
+                onToggle={toggle}
+              >
+                <FeatureBoundary feature="archive" message="Das Archiv ist gerade nicht verfügbar. Alle anderen Bereiche funktionieren weiter.">
+                  <section className="disclosure__section" data-panel="archive">
+                    <h3 className="disclosure__section-title">Anleitungen im Archiv</h3>
+                    <ArchivePanel device={currentDevice} active={openPanel === 'webarchive'} />
+                  </section>
+                </FeatureBoundary>
+
+                <FeatureBoundary feature="websearch" message="Die Web-Suche ist gerade nicht verfügbar. Alle anderen Bereiche funktionieren weiter.">
+                  <section className="disclosure__section" data-panel="websearch">
+                    <h3 className="disclosure__section-title">Web-Suche</h3>
+                    <WebSearchPanel device={currentDevice} active={openPanel === 'webarchive'} />
+                  </section>
+                </FeatureBoundary>
+              </Disclosure>
 
               <Disclosure
                 id="community"
@@ -88,33 +111,13 @@ export function ResultScreen() {
                 </FeatureBoundary>
               </Disclosure>
 
-              <Disclosure
-                id="archive"
-                icon="file"
-                title="Anleitungen im Archiv"
-                subtitle="Alte Bedienungsanleitungen finden"
-                status={<FeatureStatusDot feature="archive" />}
-                open={openPanel === 'archive'}
-                onToggle={toggle}
-              >
-                <FeatureBoundary feature="archive" message="Das Archiv ist gerade nicht verfügbar. Alle anderen Bereiche funktionieren weiter.">
-                  <ArchivePanel device={currentDevice} active={openPanel === 'archive'} />
-                </FeatureBoundary>
-              </Disclosure>
-
-              <Disclosure
-                id="websearch"
-                icon="globe"
-                title="Web-Suche"
-                subtitle="Fachartikel auf vertrauenswürdigen Seiten"
-                status={<FeatureStatusDot feature="websearch" />}
-                open={openPanel === 'websearch'}
-                onToggle={toggle}
-              >
-                <FeatureBoundary feature="websearch" message="Die Web-Suche ist gerade nicht verfügbar. Alle anderen Bereiche funktionieren weiter.">
-                  <WebSearchPanel device={currentDevice} active={openPanel === 'websearch'} />
-                </FeatureBoundary>
-              </Disclosure>
+              <MenuItem
+                icon="recycle"
+                title="Gerät kaputt?"
+                subtitle="Richtig recyceln oder neu verwenden"
+                status={<FeatureStatusDot feature="disposal" />}
+                onClick={() => navigate('disposal')}
+              />
 
               <Disclosure
                 id="ai"
@@ -130,14 +133,6 @@ export function ResultScreen() {
                   <AiPanel device={currentDevice} />
                 </FeatureBoundary>
               </Disclosure>
-
-              <MenuItem
-                icon="recycle"
-                title="Gerät kaputt?"
-                subtitle="Richtig recyceln oder neu verwenden"
-                status={<FeatureStatusDot feature="disposal" />}
-                onClick={() => navigate('disposal')}
-              />
             </div>
 
             {/* Status der Dienste steht unter der Tab-Auswahl: Erst die

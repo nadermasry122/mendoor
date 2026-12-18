@@ -75,7 +75,7 @@ test.describe('Gerätedetails', () => {
   test('Diagramm und Tabelle passen auf 390 px ohne Overflow', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoResult(page);
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
 
     const info = await page.locator('.mat-donut').evaluate((el) => {
       const rect = el.getBoundingClientRect();
@@ -94,7 +94,7 @@ test.describe('Gerätedetails', () => {
   test('Ab 768 px stehen Diagramm und Tabelle nebeneinander', async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 1000 });
     await gotoResult(page);
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
 
     const columns = await page
       .locator('.mat-chart')

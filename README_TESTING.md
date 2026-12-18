@@ -64,9 +64,10 @@ werden automatisch umgeschrieben. Der Worker liefert für unbekannte Pfade
 
 ## Materialdaten (Zusammensetzung)
 
-Die Menüpunkte **Einzelheiten** und **Zusammensetzung** führen auf dieselbe
-Detailseite (`/device/<slug>/details` bzw. `…/materialien`). Dort stehen
-Ringdiagramm, Tabelle und Rohstoffliste der verbauten Materialien.
+Der Menüpunkt **Einzelheiten** führt auf die Detailseite
+(`/device/<slug>/details`). Dort stehen technische Daten, Ringdiagramm,
+Tabelle und Rohstoffliste der verbauten Materialien. Der Deep-Link
+`/device/<slug>/materialien` springt direkt zur Materialzusammensetzung.
 
 Es gibt keine öffentliche API, die die Materialien eines beliebigen Geräts
 liefert. Die Seite baut die Bilanz deshalb aus drei Ebenen zusammen:

@@ -13,24 +13,22 @@ test.describe('Ergebnis-Screen', () => {
     await expect(page.locator('.scanner-screen')).toBeVisible();
   });
 
-  test('Menüzeilen „Einzelheiten“ und „Zusammensetzung“ öffnen die Gerätedetails', async ({ page }) => {
+  test('Menüzeile „Einzelheiten“ öffnet Gerätedaten und Materialzusammensetzung zusammen', async ({ page }) => {
     await gotoResult(page);
 
     await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
     await expect(page.locator('.screen-header h1')).toHaveText('Gerätedetails');
     await expect(page.locator('.details-fact')).toHaveCount(3);
+    await expect(page.locator('#technik')).toBeVisible();
+    await expect(page.locator('#materialien')).toBeVisible();
 
     await page.locator('.screen-header .back-btn').click();
     await expect(page.locator('.product-card h2')).toBeVisible();
-
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
-    await expect(page.locator('.screen-header h1')).toHaveText('Gerätedetails');
-    await expect(page.locator('#materialien')).toBeVisible();
   });
 
   test('Materialzusammensetzung: Diagramm, Tabelle und Quellen', async ({ page }) => {
     await gotoResult(page);
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
 
     const card = page.locator('#materialien');
     await expect(card.locator('.mat-donut__arc')).toHaveCount(4);
@@ -80,7 +78,7 @@ test.describe('Ergebnis-Screen', () => {
     page.mock.failSpecs = true;
     await gotoResult(page, 'iPhone 14 Pro');
 
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
 
     await expect(page.locator('#materialien')).toBeVisible();
     await expect(page.locator('#materialien .mat-table tbody tr')).toHaveCount(6);
@@ -109,7 +107,7 @@ test.describe('Ergebnis-Screen', () => {
     });
     expect(statusBelowTabs).toBe(true);
 
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
+    await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
 
     await expect(page.locator('#materialien .details-quality')).toHaveText('Studiendaten');
 
@@ -180,17 +178,17 @@ test.describe('Ergebnis-Screen', () => {
     await gotoResult(page);
 
     const community = page.locator('.disclosure', { hasText: 'Community & Foren' });
-    const archive = page.locator('.disclosure', { hasText: 'Anleitungen im Archiv' });
+    const combined = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
 
     await community.locator('> button.menu-item').click();
     await expect(community).toHaveAttribute('data-open', 'true');
 
-    await archive.locator('> button.menu-item').click();
-    await expect(archive).toHaveAttribute('data-open', 'true');
+    await combined.locator('> button.menu-item').click();
+    await expect(combined).toHaveAttribute('data-open', 'true');
     await expect(community).toHaveAttribute('data-open', 'false');
 
-    await archive.locator('> button.menu-item').click();
-    await expect(archive).toHaveAttribute('data-open', 'false');
+    await combined.locator('> button.menu-item').click();
+    await expect(combined).toHaveAttribute('data-open', 'false');
   });
 
   test('Community: jede Subreddit-Kachel öffnet die Suche', async ({ page }) => {
@@ -213,11 +211,12 @@ test.describe('Ergebnis-Screen', () => {
 
   test('Archiv: Einträge öffnen, Leerzustand und Fehlerpfad', async ({ page }) => {
     await gotoResult(page);
-    const panel = page.locator('.disclosure', { hasText: 'Anleitungen im Archiv' });
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    const archive = panel.locator('[data-panel="archive"]');
 
     await panel.locator('> button.menu-item').click();
-    await expect(panel.locator('.row-item')).toHaveCount(2);
-    await panel.locator('.row-item').first().click();
+    await expect(archive.locator('.row-item')).toHaveCount(2);
+    await archive.locator('.row-item').first().click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
     expect((await openedLinks(page))[0]).toContain('archive.org/details/manual-1');
 
@@ -225,40 +224,43 @@ test.describe('Ergebnis-Screen', () => {
     page.mock.failArchive = true;
     await panel.locator('> button.menu-item').click(); // zu
     await panel.locator('> button.menu-item').click(); // wieder auf → lädt nicht neu (Cache)
-    await expect(panel.locator('.row-item')).toHaveCount(2);
+    await expect(archive.locator('.row-item')).toHaveCount(2);
   });
 
   test('Archiv: Fehlerzustand bietet Wiederholen an', async ({ page }) => {
     page.mock.failArchive = true;
     await gotoResult(page);
-    const panel = page.locator('.disclosure', { hasText: 'Anleitungen im Archiv' });
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    const archive = panel.locator('[data-panel="archive"]');
     await panel.locator('> button.menu-item').click();
 
-    await expect(panel).toContainText('Verbindung fehlgeschlagen');
+    await expect(archive).toContainText('Verbindung fehlgeschlagen');
     page.mock.failArchive = false;
-    await panel.getByRole('button', { name: 'Erneut versuchen' }).click();
-    await expect(panel.locator('.row-item')).toHaveCount(2);
+    await archive.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await expect(archive.locator('.row-item')).toHaveCount(2);
   });
 
   test('Archiv: Leerzustand verlinkt auf archive.org', async ({ page }) => {
     page.mock.emptyArchive = true;
     await gotoResult(page);
-    const panel = page.locator('.disclosure', { hasText: 'Anleitungen im Archiv' });
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    const archive = panel.locator('[data-panel="archive"]');
     await panel.locator('> button.menu-item').click();
 
-    await expect(panel).toContainText('Keine Dokumente gefunden');
-    await panel.getByRole('button', { name: 'Auf archive.org suchen' }).click();
+    await expect(archive).toContainText('Keine Dokumente gefunden');
+    await archive.getByRole('button', { name: 'Auf archive.org suchen' }).click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
     expect((await openedLinks(page))[0]).toContain('archive.org/search');
   });
 
   test('Websuche: Einträge öffnen und Leerzustand', async ({ page }) => {
     await gotoResult(page);
-    const panel = page.locator('.disclosure', { hasText: 'Web-Suche' });
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    const web = panel.locator('[data-panel="websearch"]');
     await panel.locator('> button.menu-item').click();
 
-    await expect(panel.locator('.row-item')).toHaveCount(2);
-    await panel.locator('.row-item').first().click();
+    await expect(web.locator('.row-item')).toHaveCount(2);
+    await web.locator('.row-item').first().click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
     expect((await openedLinks(page))[0]).toContain('repair.example');
   });
@@ -266,11 +268,12 @@ test.describe('Ergebnis-Screen', () => {
   test('Websuche: Leerzustand und Google-Fallback', async ({ page }) => {
     page.mock.emptyWeb = true;
     await gotoResult(page);
-    const panel = page.locator('.disclosure', { hasText: 'Web-Suche' });
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    const web = panel.locator('[data-panel="websearch"]');
     await panel.locator('> button.menu-item').click();
 
-    await expect(panel).toContainText('Keine Artikel gefunden');
-    await panel.getByRole('button', { name: 'Auf Google suchen' }).click();
+    await expect(web).toContainText('Keine Artikel gefunden');
+    await web.getByRole('button', { name: 'Auf Google suchen' }).click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
     expect((await openedLinks(page))[0]).toContain('google.com/search');
   });
@@ -278,16 +281,17 @@ test.describe('Ergebnis-Screen', () => {
   test('Websuche: Fehlerzustand mit Wiederholen und Google-Fallback', async ({ page }) => {
     page.mock.failWeb = true;
     await gotoResult(page);
-    const panel = page.locator('.disclosure', { hasText: 'Web-Suche' });
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    const web = panel.locator('[data-panel="websearch"]');
     await panel.locator('> button.menu-item').click();
 
-    await expect(panel).toContainText('Verbindung fehlgeschlagen');
-    await panel.getByRole('button', { name: 'Stattdessen auf Google suchen' }).click();
+    await expect(web).toContainText('Verbindung fehlgeschlagen');
+    await web.getByRole('button', { name: 'Stattdessen auf Google suchen' }).click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
 
     page.mock.failWeb = false;
-    await panel.getByRole('button', { name: 'Erneut versuchen' }).click();
-    await expect(panel.locator('.row-item')).toHaveCount(2);
+    await web.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await expect(web.locator('.row-item')).toHaveCount(2);
   });
 
   test('Bottom-Navigation auf dem Ergebnis-Screen', async ({ page }) => {

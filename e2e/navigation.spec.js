@@ -155,19 +155,14 @@ test.describe('Klick-Audit: Ergebnis', () => {
     await gotoResult(page);
     expect(path(page)).toBe(RESULT);
 
-    /* Einzelheiten / Zusammensetzung → Gerätedetails als Unterpfad */
+    /* Einzelheiten → Gerätedetails als Unterpfad (Daten + Materialien) */
     await page.locator('button.menu-item', { hasText: 'Einzelheiten' }).click();
     expect(path(page)).toBe(`${RESULT}/details`);
     await page.locator('.screen-header .back-btn').click();
     expect(path(page)).toBe(RESULT);
 
-    await page.locator('button.menu-item', { hasText: 'Zusammensetzung' }).click();
-    expect(path(page)).toBe(`${RESULT}/materialien`);
-    await page.locator('.screen-header .back-btn').click();
-    expect(path(page)).toBe(RESULT);
-
     /* Disclosures klappen auf, ohne die URL zu ändern */
-    for (const title of ['Community & Foren', 'Anleitungen im Archiv', 'Web-Suche', 'Reparaturassistent']) {
+    for (const title of ['Web-Suche & Archiv', 'Community & Foren', 'Reparaturassistent']) {
       const section = page.locator('.disclosure', { hasText: title });
       await section.locator('> button.menu-item').click();
       await expect(section).toHaveAttribute('data-open', 'true');
@@ -200,15 +195,13 @@ test.describe('Klick-Audit: Ergebnis', () => {
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
     expect(path(page)).toBe(RESULT);
 
-    const archive = page.locator('.disclosure', { hasText: 'Anleitungen im Archiv' });
-    await archive.locator('> button.menu-item').click();
-    await archive.locator('.row-item').first().click();
+    const combined = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    await combined.locator('> button.menu-item').click();
+    await combined.locator('[data-panel="archive"] .row-item').first().click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(2);
     expect(path(page)).toBe(RESULT);
 
-    const web = page.locator('.disclosure', { hasText: 'Web-Suche' });
-    await web.locator('> button.menu-item').click();
-    await web.locator('.row-item').first().click();
+    await combined.locator('[data-panel="websearch"] .row-item').first().click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(3);
     expect(path(page)).toBe(RESULT);
   });

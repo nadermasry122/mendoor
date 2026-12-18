@@ -16,9 +16,10 @@ import {
 /*
  * Gerätedetails: technische Daten + Materialzusammensetzung.
  *
- * Beide Menüpunkte des Ergebnis-Screens landen hier — „Einzelheiten“
- * oben bei den Gerätedaten, „Zusammensetzung“ direkt beim Ringdiagramm
- * (`focus`).
+ * Ein einziger Menüpunkt „Einzelheiten“ führt hierher; die
+ * Materialzusammensetzung steht weiter unten auf derselben Seite.
+ * Der Deep-Link `…/materialien` springt über `focus` direkt zum
+ * Ringdiagramm.
  *
  * Datenherkunft ist pro Zeile sichtbar:
  *   Datenblatt → Display, Akku, Prozessor (constants/devices.js)
@@ -52,7 +53,7 @@ export function DeviceDetailsScreen({ focus = 'specs' }) {
   const facts = buildMaterialFacts(profile);
   const specRows = specs.rows.filter((row) => row.key !== 'weight');
 
-  /* „Zusammensetzung“ geöffnet → direkt zum Diagramm scrollen.
+  /* Deep-Link „materialien“ → direkt zum Diagramm scrollen.
      Nur einmal beim Einhängen, nicht bei jeder Auswahl. */
   useEffect(() => {
     if (focus !== 'materials') return;

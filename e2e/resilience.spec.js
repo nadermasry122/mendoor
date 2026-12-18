@@ -12,7 +12,7 @@ import { test, expect, gotoResult, answerPayload } from './fixtures.js';
  *   · Ein Fehler in einem Panel bleibt in diesem Panel.
  */
 test.describe('Ausfallsicherheit & Statusampel', () => {
-  const TAB_FEATURES = ['specs', 'materials', 'guides', 'community', 'archive', 'websearch', 'ai', 'disposal'];
+  const TAB_FEATURES = ['specs', 'guides', 'community', 'archive', 'websearch', 'ai', 'disposal'];
 
   test('jeder Ergebnis-Tab zeigt nach dem Scan eine grüne Ampel', async ({ page }) => {
     await gotoResult(page);
@@ -24,7 +24,7 @@ test.describe('Ausfallsicherheit & Statusampel', () => {
       );
     }
 
-    await expect(page.locator('.service-status__summary')).toContainText('8 von 8 verfügbar');
+    await expect(page.locator('.service-status__summary')).toContainText('7 von 7 verfügbar');
     // Die Ampel trägt Text, nicht nur Farbe (Barrierefreiheit).
     await expect(page.locator('[data-feature="guides"]').first()).toHaveAttribute(
       'aria-label',
@@ -76,14 +76,12 @@ test.describe('Ausfallsicherheit & Statusampel', () => {
     page.mock.failArchive = true;
     await gotoResult(page);
 
-    await page
-      .locator('.disclosure', { hasText: 'Anleitungen im Archiv' })
-      .locator('button.menu-item')
-      .click();
+    const panel = page.locator('.disclosure', { hasText: 'Web-Suche & Archiv' });
+    await panel.locator('> button.menu-item').click();
 
-    const archive = page.locator('.disclosure', { hasText: 'Anleitungen im Archiv' });
+    const archive = panel.locator('[data-panel="archive"]');
     await expect(archive.locator('.state-box')).toContainText('Archiv');
-    await expect(archive.locator('[data-feature="archive"]')).toHaveAttribute('data-status', 'down');
+    await expect(panel.locator('[data-feature="archive"]')).toHaveAttribute('data-status', 'down');
 
     // Der Rest der App bleibt intakt.
     await page.locator('.menu-item', { hasText: 'Repairguides' }).click();

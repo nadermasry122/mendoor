@@ -15,7 +15,7 @@ export const FEATURE_DEFINITIONS = Object.freeze([
     icon: 'clipboard',
     local: false,
     tab: true,
-    description: 'Technische Daten und Maße',
+    description: 'Technische Daten & Materialzusammensetzung',
   },
   {
     id: 'materials',
@@ -23,8 +23,8 @@ export const FEATURE_DEFINITIONS = Object.freeze([
     source: 'Studienwerte (lokal)',
     icon: 'flask',
     local: true,
-    tab: true,
-    description: 'Materialanteile und Bauteilmassen',
+    tab: false,
+    description: 'Materialanteile und Bauteilmassen (in Einzelheiten)',
   },
   {
     id: 'guides',

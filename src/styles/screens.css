@@ -2202,9 +2202,7 @@
   }
   .details-facts,
   .details-actions,
-  .details-card--muted,
-  #materialien,
-  #technik { grid-column: 1 / -1; }
+  .details-card { grid-column: 1 / -1; }
   .details-actions .btn { flex: 0 1 auto; }
 }
 
