@@ -1250,6 +1250,31 @@
 .result-layout { display: block; }
 .result-spacer { height: var(--gap); }
 
+/* Aufgeklappte Disclosure-Einträge wirken als Unterpunkt der Zeile,
+   nicht als zusätzlicher Haupttab: aktive Zeile leicht getönt, Inhalt
+   eingerückt mit Akzentlinie auf ruhigerem Hintergrund. */
+.result-main .disclosure[data-open='true'] > .menu-item {
+  background: var(--c-primary-dim);
+}
+.result-main .disclosure[data-open='true'] > .menu-item .menu-item__icon {
+  background: var(--c-primary);
+  color: var(--c-surface);
+}
+.result-main .disclosure[data-open='true'] > .menu-item .menu-item__chevron {
+  color: var(--c-primary);
+}
+.result-main .disclosure__panel {
+  background: var(--c-bg);
+  border-top: none;
+}
+.result-main .disclosure__content {
+  margin: var(--sp-2) var(--sp-3) var(--sp-4) calc(var(--sp-4) + 20px);
+  border-left: 3px solid var(--c-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+}
+
 @media (min-width: 768px) {
   .result-layout {
     display: grid;
