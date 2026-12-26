@@ -15,7 +15,18 @@ import { Lightbulb } from '@phosphor-icons/react/dist/csr/Lightbulb';
 import { Plug } from '@phosphor-icons/react/dist/csr/Plug';
 import { Wrench } from '@phosphor-icons/react/dist/csr/Wrench';
 import { DeviceMobile } from '@phosphor-icons/react/dist/csr/DeviceMobile';
+import { DeviceTablet } from '@phosphor-icons/react/dist/csr/DeviceTablet';
+import { Desktop } from '@phosphor-icons/react/dist/csr/Desktop';
 import { Laptop } from '@phosphor-icons/react/dist/csr/Laptop';
+import { GameController } from '@phosphor-icons/react/dist/csr/GameController';
+import { CookingPot } from '@phosphor-icons/react/dist/csr/CookingPot';
+import { Oven } from '@phosphor-icons/react/dist/csr/Oven';
+import { Headphones } from '@phosphor-icons/react/dist/csr/Headphones';
+import { Printer } from '@phosphor-icons/react/dist/csr/Printer';
+import { WifiHigh } from '@phosphor-icons/react/dist/csr/WifiHigh';
+import { Watch } from '@phosphor-icons/react/dist/csr/Watch';
+import { Drone } from '@phosphor-icons/react/dist/csr/Drone';
+import { Car } from '@phosphor-icons/react/dist/csr/Car';
 import { Camera } from '@phosphor-icons/react/dist/csr/Camera';
 import { BatteryCharging } from '@phosphor-icons/react/dist/csr/BatteryCharging';
 import { ClipboardText } from '@phosphor-icons/react/dist/csr/ClipboardText';
@@ -70,9 +81,20 @@ const ICONS = {
   plug: Plug,
   wrench: Wrench,
   smartphone: DeviceMobile,
-  // Inspiration
+  tablet: DeviceTablet,
+  desktop: Desktop,
   laptop: Laptop,
+  gameController: GameController,
+  cookingPot: CookingPot,
+  oven: Oven,
+  headphones: Headphones,
   camera: Camera,
+  printer: Printer,
+  router: WifiHigh,
+  watch: Watch,
+  drone: Drone,
+  car: Car,
+  // Inspiration
   battery: BatteryCharging,
   // Ergebnis-Menü
   clipboard: ClipboardText,

@@ -20,15 +20,19 @@ export class SpecsService extends RemoteService {
     const key = String(device || '').trim().toLowerCase();
     if (!key) return { query: '', found: false, specs: null, candidates: [] };
 
-    if (this.#cache.has(key)) {
-      this.markUp({ operation: 'Cache' });
-      return this.#cache.get(key);
-    }
+    /* Auch laufende Anfragen cachen: Klassifikation und Detailseite
+       fragen dasselbe Gerät parallel an und sollen nur einen Request
+       auslösen. Fehlschläge werden nicht dauerhaft gecacht. */
+    if (this.#cache.has(key)) return this.#cache.get(key);
 
-    return this.run('Gerätedaten', async () => {
+    const request = this.run('Gerätedaten', async () => {
       const data = await this.http.getJson(`${SPECS_ENDPOINT}?q=${encodeURIComponent(key)}`);
-      this.#cache.set(key, data);
       return data;
     });
+    this.#cache.set(key, request);
+    request.catch(() => {
+      if (this.#cache.get(key) === request) this.#cache.delete(key);
+    });
+    return request;
   }
 }

@@ -331,9 +331,21 @@ test('DeviceClassifier: teilt die Geräteklassen der Materialprofile', () => {
   });
   assert.equal(classifier.classify('iPhone 14 Pro').icon, 'smartphone');
   assert.equal(classifier.classify('Bosch Kühlschrank Serie 6').icon, 'snowflake');
+  assert.equal(classifier.classify('PlayStation 5').icon, 'gameController');
+  assert.equal(classifier.classify('Tesla Model 3').icon, 'car');
+  assert.equal(classifier.classify('Thermomix TM6').icon, 'cookingPot');
+  assert.equal(classifier.classify('Samsung Fernseher').icon, 'monitor');
   assert.equal(classifier.classify('Irgendein Gerät').id, 'generic');
   assert.equal(classifier.classify('Irgendein Gerät').icon, 'recycle');
   assert.equal(classifier.classify('').id, 'generic');
+
+  // Externe Beschreibung verfeinert unbekannte Namen, überschreibt aber
+  // keine bekannte lokale Klasse mit einem nichtssagenden Text.
+  assert.equal(
+    classifier.classifyRemote('Mystery Box 9000', 'home video game console').id,
+    'console'
+  );
+  assert.equal(classifier.classifyRemote('Tesla Model 3', 'unbekannter Text').id, 'vehicle');
 });
 
 test('DeviceSession: open/update/select und Scan-Historie', () => {
@@ -375,6 +387,18 @@ test('DeviceSession: open/update/select und Scan-Historie', () => {
   session.adoptRouteName('Fairphone 5');
   assert.equal(session.name, 'Fairphone 5');
   assert.ok(snapshots.length >= 5);
+
+  // Externe Verfeinerung aktualisiert aktuelles Gerät und Historie.
+  const before = snapshots.length;
+  session.refineClass('Fairphone 5', 'smartphone by Fairphone');
+  assert.equal(snapshots.length, before, 'gleiche Klasse erzeugt keinen Snapshot');
+
+  session.open('Mystery Box 9000');
+  assert.equal(session.deviceClass.id, 'generic');
+  session.refineClass('Mystery Box 9000', 'home video game console');
+  assert.equal(session.deviceClass.id, 'console');
+  assert.equal(session.deviceClass.icon, 'gameController');
+  assert.equal(session.recentScans[0].deviceClass.icon, 'gameController');
 });
 
 test('DeviceSession: unbekanntes Gerät wird nicht als Smartphone klassifiziert', () => {

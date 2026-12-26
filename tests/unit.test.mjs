@@ -232,11 +232,24 @@ test('Materialprofile: Klassenerkennung, Anteile, Mengen', async () => {
   assert.equal(detectProfileId('Dell Latitude 5420'), 'laptop');
   assert.equal(detectProfileId('Lenovo ThinkPad T14 Gen 3'), 'laptop');
   assert.equal(detectProfileId('iPad Air'), 'tablet');
+  assert.equal(detectProfileId('PlayStation 5'), 'console');
+  assert.equal(detectProfileId('Nintendo Switch'), 'console');
+  assert.equal(detectProfileId('Xbox Series X'), 'console');
+  assert.equal(detectProfileId('Apple Watch Series 9'), 'wearable');
   assert.equal(detectProfileId('Sony Bravia LED-TV'), 'screen');
+  assert.equal(detectProfileId('Samsung Fernseher'), 'screen');
   assert.equal(detectProfileId('Bosch Kühlschrank Serie 6'), 'cooling');
+  assert.equal(detectProfileId('Thermomix TM6'), 'kitchen');
+  assert.equal(detectProfileId('Miele Backofen'), 'cooking');
   assert.equal(detectProfileId('Miele Waschmaschine'), 'large');
   assert.equal(detectProfileId('Philips LED-Lampe'), 'lamp');
-  assert.equal(detectProfileId('Sony WH-1000XM4'), 'small');
+  assert.equal(detectProfileId('Sony WH-1000XM4'), 'audio');
+  assert.equal(detectProfileId('Canon Kamera EOS R6'), 'camera');
+  assert.equal(detectProfileId('HP LaserJet Drucker'), 'printer');
+  assert.equal(detectProfileId('Fritzbox 7590'), 'network');
+  assert.equal(detectProfileId('DJI Mavic 3'), 'drone');
+  assert.equal(detectProfileId('Tesla Model 3'), 'vehicle');
+  assert.equal(detectProfileId('Philips Hue Bridge'), 'smarthome');
   assert.equal(detectProfileId('Unbekanntes Ding'), 'generic');
   assert.equal(detectProfileId(''), 'generic');
 
@@ -406,12 +419,14 @@ test('Gerätedaten: Datenblatt, Wikidata-Abgleich, Bauteilmassen', async () => {
       P2067: [grams],
       P2049: [cm],
       P577: [{ mainsnak: { datavalue: { value: { time: '+2021-03-04T00:00:00Z' } } } }],
+      P31: [{ mainsnak: { datavalue: { value: { 'entity-type': 'item', id: 'Q8076' } } } }],
     },
   });
   assert.equal(specs.massG, 206);
   assert.equal(specs.widthMm, 79);
   assert.equal(specs.releaseYear, 2021);
   assert.equal(specs.label, 'Testgerät');
+  assert.deepEqual(specs.instanceOfIds, ['Q8076']);
 });
 
 test('Gegenprobe: fremde Wikidata-Daten werden verworfen', async () => {

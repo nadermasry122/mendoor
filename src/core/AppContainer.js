@@ -70,7 +70,7 @@ export class AppContainer {
     this.#unsubscribeNavigation = this.navigation.subscribe((route) => {
       if (!usesDeviceScreen(route.screen) || !route.deviceName) return;
       const changed = this.devices.adoptRouteName(route.deviceName);
-      if (changed) this.probeServices(changed);
+      if (changed) this.#onDeviceChanged(changed);
     });
 
     /* Gebundene Fassaden für die React-Schicht. */
@@ -90,7 +90,7 @@ export class AppContainer {
     const opened = this.devices.open(name, meta);
     if (!opened) return null;
     this.navigation.setDeviceName(opened);
-    this.probeServices(opened);
+    this.#onDeviceChanged(opened);
     return opened;
   }
 
@@ -99,7 +99,7 @@ export class AppContainer {
     const updated = this.devices.update(name);
     if (!updated) return null;
     this.navigation.setDeviceName(updated);
-    this.probeServices(updated);
+    this.#onDeviceChanged(updated);
     return updated;
   }
 
@@ -108,8 +108,32 @@ export class AppContainer {
     const selected = this.devices.select(name);
     if (!selected) return null;
     this.navigation.setDeviceName(selected);
-    this.probeServices(selected);
+    this.#onDeviceChanged(selected);
     return selected;
+  }
+
+  /* Ein Gerätewechsel stößt Statusprüfung und externe Verfeinerung an. */
+  #onDeviceChanged(device) {
+    this.probeServices(device);
+    this.#refineDeviceClass(device);
+  }
+
+  /* Wikidata-Beschreibung (inkl. `instance of`) als Klassenhinweis nutzen.
+     Lokal klassifiziert bleibt der sofortige Fallback, offline/Fehler
+     ändern daran nichts. */
+  #refineDeviceClass(name) {
+    return this.services.specs
+      .get(name)
+      .then((data) => {
+        if (!data?.found || !data.specs) return null;
+        const hints = [
+          data.specs.description,
+          ...(Array.isArray(data.specs.instanceOf) ? data.specs.instanceOf : []),
+        ].filter(Boolean);
+        if (hints.length === 0) return null;
+        return this.devices.refineClass(name, hints.join(' '));
+      })
+      .catch(() => null);
   }
 
   probeServices(device = this.devices.name, options = {}) {
@@ -119,6 +143,7 @@ export class AppContainer {
   /* Beim Start (auch Deep-Link) die Ampel des aktuellen Geräts prüfen. */
   probeCurrentRoute() {
     if (!usesDeviceScreen(this.navigation.screen)) return Promise.resolve(null);
+    this.#refineDeviceClass(this.devices.name);
     return this.probeServices(this.devices.name);
   }
 

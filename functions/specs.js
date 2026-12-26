@@ -142,6 +142,12 @@ export function extractSpecs(entity) {
   const thickness = readQuantity(first('P2610'), 'mm');
 
   const releaseYear = readTime(first('P577')) ?? readTime(first('P6949'));
+  /* P31 „instance of“ liefert die Geräteart unabhängig von der
+     lokalisierten Beschreibung, z. B. „video game console“. */
+  const instanceOfIds = (Array.isArray(claims.P31) ? claims.P31 : [])
+    .slice(0, 6)
+    .map(readItemId)
+    .filter(Boolean);
 
   return {
     qid: entity?.id || '',
@@ -153,6 +159,7 @@ export function extractSpecs(entity) {
     thicknessMm: thickness ? Math.round(thickness * 10) / 10 : null,
     releaseYear: releaseYear || null,
     manufacturerId: readItemId(first('P176')),
+    instanceOfIds,
     url: readString(first('P856')),
   };
 }
@@ -179,7 +186,7 @@ async function fetchEntity(qid) {
 }
 
 async function fetchLabels(ids) {
-  const unique = [...new Set(ids.filter(Boolean))].slice(0, 5);
+  const unique = [...new Set(ids.filter(Boolean))].slice(0, 8);
   if (unique.length === 0) return {};
   try {
     /* `mul` als neutrale Sprache mitnehmen: Manche Marken-Items haben
@@ -264,15 +271,17 @@ export async function lookupDeviceSpecs(device) {
     const entity = await fetchEntity(best.candidate.id);
     if (entity) {
       const specs = extractSpecs(entity);
-      const labels = await fetchLabels([specs.manufacturerId]);
+      const { instanceOfIds, ...specsFields } = specs;
+      const labels = await fetchLabels([specs.manufacturerId, ...instanceOfIds]);
       payload = {
         query,
         found: true,
         score: Math.round(best.score * 100) / 100,
         specs: {
-          ...specs,
+          ...specsFields,
           label: specs.label || best.candidate.label || '',
           manufacturer: labels[specs.manufacturerId] || '',
+          instanceOf: instanceOfIds.map((id) => labels[id]).filter(Boolean),
           wikidataUrl: `https://www.wikidata.org/wiki/${specs.qid}`,
         },
         candidates: candidates.slice(0, 3),

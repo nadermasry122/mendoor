@@ -196,7 +196,7 @@ export const MATERIAL_PROFILES = {
   tablet: {
     id: 'tablet',
     label: 'Tablet',
-    icon: 'monitor',
+    icon: 'tablet',
     kind: 'it',
     weight: 480,
     quality: 'derived',
@@ -225,6 +225,45 @@ export const MATERIAL_PROFILES = {
     sources: ['eak-2022'],
   },
 
+  desktop: {
+    id: 'desktop',
+    label: 'Desktop-PC',
+    icon: 'desktop',
+    kind: 'it',
+    weight: 8000,
+    quality: 'derived',
+    derivedFrom: 'laptop',
+    basis: 'Übertrag der Notebook-Erhebung (keine eigene Desktop-Erhebung)',
+    caveat:
+      'Desktop-PCs bestehen meist aus mehr Stahl und weniger Akku als Notebooks; die Anteile sind eine Näherung.',
+  },
+
+  console: {
+    id: 'console',
+    label: 'Spielkonsole',
+    icon: 'gameController',
+    kind: 'it',
+    weight: 3500,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Konsolen unterscheiden sich stark in Größe und Aufbau; die Anteile sind eine Näherung.',
+  },
+
+  wearable: {
+    id: 'wearable',
+    label: 'Wearable',
+    icon: 'watch',
+    kind: 'it',
+    weight: 50,
+    quality: 'derived',
+    derivedFrom: 'smartphone',
+    basis: 'Übertrag der Smartphone-Studie (keine eigene Wearable-Studie)',
+    caveat:
+      'Wearables sind deutlich kleiner als Smartphones; die Anteile sind eine Näherung.',
+  },
+
   screen: {
     id: 'screen',
     label: 'Bildschirm / Fernseher',
@@ -241,6 +280,121 @@ export const MATERIAL_PROFILES = {
       { group: 'nonFerrous', share: 15 },
     ],
     sources: ['eak-2022'],
+  },
+
+  kitchen: {
+    id: 'kitchen',
+    label: 'Küchengerät',
+    icon: 'cookingPot',
+    kind: 'small',
+    weight: 1500,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Küchengeräte reichen von der Kaffeemaschine bis zum Backofen; die Anteile sind eine Näherung.',
+  },
+
+  cooking: {
+    id: 'cooking',
+    label: 'Herd / Backofen',
+    icon: 'oven',
+    kind: 'large',
+    quality: 'derived',
+    derivedFrom: 'large',
+    basis: 'Übertrag der Sammelgruppe Elektrogroßgeräte',
+    caveat:
+      'Herd und Backofen sind stark metall- und glaslastig; die Erhebung trennt sie nicht separat aus.',
+  },
+
+  audio: {
+    id: 'audio',
+    label: 'Audio-Gerät',
+    icon: 'headphones',
+    kind: 'small',
+    weight: 300,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Kopfhörer und Lautsprecher unterscheiden sich im Aufbau; die Anteile sind eine Näherung.',
+  },
+
+  camera: {
+    id: 'camera',
+    label: 'Kamera',
+    icon: 'camera',
+    kind: 'small',
+    weight: 600,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Kameras und Objektive bestehen überwiegend aus Kunststoff, Glas und Elektronik; die Anteile sind eine Näherung.',
+  },
+
+  printer: {
+    id: 'printer',
+    label: 'Drucker',
+    icon: 'printer',
+    kind: 'small',
+    weight: 8000,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Drucker enthalten je nach Bauart viel Kunststoff und Mechanik; die Anteile sind eine Näherung.',
+  },
+
+  network: {
+    id: 'network',
+    label: 'Netzwerkgerät',
+    icon: 'router',
+    kind: 'small',
+    weight: 500,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Router und Modems sind sehr klein und elektroniklastig; die Anteile sind eine Näherung.',
+  },
+
+  drone: {
+    id: 'drone',
+    label: 'Drohne',
+    icon: 'drone',
+    kind: 'small',
+    weight: 800,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Drohnen bestehen aus Kunststoff, Motoren, Akku und Elektronik; die Anteile sind eine Näherung.',
+  },
+
+  smarthome: {
+    id: 'smarthome',
+    label: 'Smart-Home-Gerät',
+    icon: 'home',
+    kind: 'small',
+    weight: 200,
+    quality: 'derived',
+    derivedFrom: 'small',
+    basis: 'Übertrag der Sammelgruppe Elektrokleingeräte & IT',
+    caveat:
+      'Smart-Home-Geräte sind sehr unterschiedlich; die Anteile sind eine Näherung.',
+  },
+
+  vehicle: {
+    id: 'vehicle',
+    label: 'Fahrzeug',
+    icon: 'car',
+    kind: 'large',
+    quality: 'derived',
+    derivedFrom: 'large',
+    basis: 'Übertrag der Sammelgruppe Elektrogroßgeräte',
+    caveat:
+      'Für Fahrzeuge liegt keine eigene Recycling-Studie vor; die Werte sind eine grobe Näherung an Elektrogroßgeräte.',
   },
 
   cooling: {
@@ -343,27 +497,66 @@ export const MATERIAL_PROFILES = {
  * Bildschirm erkannt werden, nicht als Lampe.
  */
 export const PROFILE_MATCHERS = [
-  [/\b(ipad|tablet|galaxy\s?tab|surface\s?(go|pro)|matepad|tab\s?[asp]\d)\b/i, 'tablet'],
+  [/\b(ipad|tablet|galaxy\s?tab|surface\s?(go|pro)|matepad|tab\s?[asp]\d|kindle|e-reader|ereader)\b/i, 'tablet'],
   [
-    /\b(macbook|thinkpad|ideapad|yoga|latitude|inspiron|xps|vostro|precision|elitebook|probook|spectre|envy|pavilion|omen|zenbook|vivobook|aspire|nitro|predator|swift|vaio|chromebook|notebook|laptop|surface\s?laptop)\b/i,
+    /\b(macbook|thinkpad|ideapad|yoga|latitude|inspiron|xps|vostro|precision|elitebook|probook|spectre|envy|pavilion|omen|zenbook|vivobook|aspire|nitro|predator|swift|vaio|chromebook|notebook|laptops?|surface\s?laptop)\b/i,
     'laptop',
   ],
   [
-    /\b(iphone|smartphone|handy|mobiltelefon|galaxy\s?[sanm]\d+|pixel\s?\d+|oneplus|xiaomi|redmi|poco|fairphone|xperia|moto\s?[gez]|nokia\s?\d+|honor\s?\d+|realme|oppo|vivo)\b/i,
+    /\b(desktop|desktop-pc|desktop\s?pc|workstation|all-in-one|aio-pc|imac|pc-tower|computer|rechner)\b/i,
+    'desktop',
+  ],
+  [
+    /\b(iphone|smartphone|handy|mobiltelefon|mobile\s?phone|cell\s?phone|mobile\s?telephone|galaxy\s?[sanm]\d+|pixel\s?\d+|oneplus|xiaomi|redmi|poco|fairphone|xperia|moto\s?[gez]|nokia\s?\d+|honor\s?\d+|realme|oppo|vivo)\b/i,
     'smartphone',
   ],
-  [/\b(monitor|bildschirm|fernseher|bravia|flachbildschirm|\btv\b|beamer|projektor)\b/i, 'screen'],
+  [
+    /\b(playstation|ps\s?[1-5]|xbox|nintendo|game\s?boy|steam\s?deck|spielkonsolen?|konsolen?|consoles?|handheld)\b/i,
+    'console',
+  ],
+  [
+    /\b(smartwatch|smart\s?watch|apple\s?watch|galaxy\s?watch|fitnessuhr|fitbit|garmin|wearable|armbanduhr)\b/i,
+    'wearable',
+  ],
+  [
+    /\b(monitor|bildschirm|fernseher|bravia|flachbildschirm|\btv\b|television|display|screen|beamer|projektor|projector)\b/i,
+    'screen',
+  ],
   [
     /\b(kühlschrank|kuehlschrank|gefrierschrank|gefriertruhe|kühlgerät|kuehlgeraet|klimaanlage|klimagerät|wärmepumpe|waermepumpe)\b/i,
     'cooling',
   ],
   [
-    /\b(waschmaschine|trockner|wäschetrockner|waeschetrockner|spülmaschine|spuelmaschine|geschirrspüler|geschirrspueler|backofen|herd|kochfeld|mikrowelle|staubsauger|großgerät|grossgeraet|kühlkombination)\b/i,
+    /\b(küchengerät|kuechengeraet|küchenmaschine|kuechenmaschine|thermomix|kaffeemaschine|kaffeeautomat|espressomaschine|wasserkocher|toaster|mixer|pürierstab|puerierstab|küchenwaage|kuechenwaage|kitchen\s?(appliance|equipment|machine))\b/i,
+    'kitchen',
+  ],
+  [
+    /\b(backofen|herd|kochfeld|mikrowelle|microwave|oven|stove|cooktop|dunstabzug|kochplatte)\b/i,
+    'cooking',
+  ],
+  [
+    /\b(waschmaschine|trockner|wäschetrockner|waeschetrockner|spülmaschine|spuelmaschine|geschirrspüler|geschirrspueler|großgerät|grossgeraet|kühlkombination)\b/i,
     'large',
   ],
   [/\b(lampe|leuchte|leuchtmittel|glühbirne|gluehbirne|birne|halogen|leuchtstoffröhre|leuchtstoffroehre|energiesparlampe)\b/i, 'lamp'],
   [
-    /\b(kopfhörer|kopfhoerer|headphones?|airpods?|earbuds?|wh-?\d{3,4}[a-z0-9]*|lautsprecher|speaker|soundbar|kamera|kameraobjektiv|gopro|drohne|drucker|printer|scanner|router|kaffeemaschine|wasserkocher|toaster|fön|foen|haartrockner|rasierer|bügeleisen|buegeleisen|mixer|pürierstab|puerierstab)\b/i,
+    /\b(kopfhörer|kopfhoerer|headphones?|airpods?|earbuds?|wh-?\d{3,4}[a-z0-9]*|lautsprecher|speaker|loudspeaker|soundbar|sound\s?system|hifi|sonos|jbl|bose|sennheiser|beats)\b/i,
+    'audio',
+  ],
+  [/\b(kameras?|kameraobjektiv|cameras?|camcorder|gopro|actioncam|webcam|objektiv|lens)\b/i, 'camera'],
+  [/\b(drucker|printer|druckerpatrone|scanner|kopierer|multifunktionsgerät)\b/i, 'printer'],
+  [/\b(router|fritzbox|modem|access\s?point|repeater|netzwerkgerät|netzwerkgeraet|network\s?device|switch)\b/i, 'network'],
+  [/\b(drohne|drone|quadrocopter|quadcopter|dji)\b/i, 'drone'],
+  [
+    /\b(fahrzeug|fahrzeuge|fahrzeugen|auto|automobile|car|electric\s?car|elektroauto|tesla|e-scooter|escooter|scooter|e-bike|ebike|fahrrad|bicycle|bike|motorrad|motorcycle|roller|bus|truck|lkw|transporter|traktor|tractor|boot|boat|zug|train)\b/i,
+    'vehicle',
+  ],
+  [
+    /\b(smart\s?home|smarthome|alexa|echo\s?dot|google\s?nest|nest\s?thermostat|thermostat|hue\s?bridge|homematic|tuya|schaltbare\s?steckdose)\b/i,
+    'smarthome',
+  ],
+  [
+    /\b(fön|foen|haartrockner|rasierer|bügeleisen|buegeleisen|staubsauger|ventilator|fan|luftreiniger|luftbefeuchter|nähmaschine|naehmaschine)\b/i,
     'small',
   ],
 ];

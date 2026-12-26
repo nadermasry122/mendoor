@@ -20,8 +20,25 @@ test.describe('Ergebnis-Screen', () => {
     await gotoResult(page, 'iPhone 14 Pro');
     await expect(page.locator('.product-tag')).toContainText('Smartphone');
 
+    await gotoResult(page, 'PlayStation 5');
+    await expect(page.locator('.product-tag')).toContainText('Spielkonsole');
+
+    await gotoResult(page, 'Tesla Model 3');
+    await expect(page.locator('.product-tag')).toContainText('Fahrzeug');
+
+    await gotoResult(page, 'Thermomix TM6');
+    await expect(page.locator('.product-tag')).toContainText('Küchengerät');
+
+    await gotoResult(page, 'Samsung Fernseher');
+    await expect(page.locator('.product-tag')).toContainText('Bildschirm / Fernseher');
+
     await gotoResult(page, 'Unbekanntes Ding');
     await expect(page.locator('.product-tag')).toContainText('Elektrogerät');
+  });
+
+  test('Wikidata-Beschreibung verfeinert die Geräteklasse bei Modellnamen', async ({ page }) => {
+    await gotoResult(page, 'Samsung UE50AU8079');
+    await expect(page.locator('.product-tag')).toContainText('Bildschirm / Fernseher');
   });
 
   test('Menüzeile „Einzelheiten“ öffnet Gerätedaten und Materialzusammensetzung zusammen', async ({ page }) => {

@@ -45,7 +45,25 @@ export class DeviceClassifier {
    * @returns {{ id: string, label: string, icon: string }} Eingefrorene Beschreibung.
    */
   classify(device) {
-    const id = this.detectId(device);
+    return this.#descriptorForId(this.detectId(device));
+  }
+
+  /**
+   * Verfeinert die lokale Klassifikation mit einem externen Hinweis
+   * (z. B. Wikidata-Beschreibung oder `instance of`-Label). Der Hinweis
+   * gewinnt nur, wenn er einer bekannten Klasse zugeordnet werden kann.
+   *
+   * @param {string} device Gerätename.
+   * @param {string} hint Externer Beschreibungstext.
+   * @returns {{ id: string, label: string, icon: string }} Eingefrorene Beschreibung.
+   */
+  classifyRemote(device, hint) {
+    const remoteId = this.detectId(hint);
+    if (remoteId !== 'generic') return this.#descriptorForId(remoteId);
+    return this.classify(device);
+  }
+
+  #descriptorForId(id) {
     if (this.#descriptors.has(id)) return this.#descriptors.get(id);
 
     const profile = this.#profiles[id] || this.#profiles.generic;

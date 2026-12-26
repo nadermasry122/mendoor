@@ -115,6 +115,36 @@ export class DeviceSession extends Observable {
     return trimmed;
   }
 
+  /*
+   * Nachträgliche Verfeinerung durch einen externen Hinweis (z. B.
+   * Wikidata-Beschreibung). Aktualisiert das aktuelle Gerät nur, wenn
+   * der Name noch passt, und den passenden Historieneintrag unabhängig
+   * davon. Gleiche Klasse → kein neuer Snapshot.
+   */
+  refineClass(name, hint) {
+    const trimmed = this.#normalize(name);
+    if (!trimmed || !hint) return null;
+
+    const deviceClass = this.#classifier.classifyRemote(trimmed, hint);
+    const currentMatches = this.#state.name === trimmed;
+    let changed = currentMatches && deviceClass.id !== this.#state.deviceClass.id;
+
+    const recentScans = this.#state.recentScans.map((entry) => {
+      if (entry.name !== trimmed || entry.deviceClass.id === deviceClass.id) return entry;
+      changed = true;
+      return { ...entry, deviceClass };
+    });
+
+    if (!changed) return null;
+
+    this.#setState({
+      ...this.#state,
+      deviceClass: currentMatches ? deviceClass : this.#state.deviceClass,
+      recentScans,
+    });
+    return deviceClass;
+  }
+
   #setState(next) {
     this.#state = Object.freeze(next);
     this.emit(this.#state);

@@ -91,6 +91,19 @@ export function specsPayload(device = DEVICE) {
   /* Fixture bleibt plausibel: Smartphone-Maße für Smartphones,
      Notebook-Maße für den Standardfall Dell Latitude 5420. */
   const phone = /iphone|galaxy|pixel|fairphone/i.test(device);
+  const description = phone
+    ? 'smartphone by Apple'
+    : /playstation|xbox|nintendo|switch|konsole/i.test(device)
+      ? 'home video game console'
+      : /tesla|auto|car|fahrzeug/i.test(device)
+        ? 'electric car'
+        : /thermomix|küchen|kuechen|kaffeemaschine|toaster|backofen/i.test(device)
+          ? 'kitchen appliance'
+          : /samsung\s+ue\d+|fernseher|bravia|monitor|\btv\b/i.test(device)
+            ? 'television model'
+            : /latitude|thinkpad|macbook|notebook|laptop/i.test(device)
+              ? 'business laptop model'
+              : '';
   return {
     query: device,
     found: true,
@@ -98,7 +111,7 @@ export function specsPayload(device = DEVICE) {
     specs: {
       qid: phone ? 'Q113800722' : 'Q106659576',
       label: device,
-      description: phone ? 'smartphone by Apple' : 'business laptop model',
+      description,
       massG: phone ? 206 : 1520,
       heightMm: phone ? 148 : 323,
       widthMm: phone ? 72 : 220,
