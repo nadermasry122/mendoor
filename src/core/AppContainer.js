@@ -3,6 +3,7 @@ import { FeatureStatusStore } from './FeatureStatusStore.js';
 import { FeatureRegistry, FEATURE_DEFINITIONS } from './features/FeatureRegistry.js';
 import { FeatureMonitor } from './features/FeatureMonitor.js';
 import { NavigationService, usesDeviceScreen } from './navigation/NavigationService.js';
+import { DeviceClassifier } from './device/DeviceClassifier.js';
 import { DeviceSession } from './device/DeviceSession.js';
 import { ToastService } from './ToastService.js';
 import { VisionService } from './services/VisionService.js';
@@ -58,7 +59,11 @@ export class AppContainer {
     });
 
     this.navigation = new NavigationService({ window: win });
-    this.devices = new DeviceSession({ initialName: this.navigation.deviceName });
+    const deviceClassifier = new DeviceClassifier();
+    this.devices = new DeviceSession({
+      initialName: this.navigation.deviceName,
+      classifier: deviceClassifier,
+    });
     this.toast = new ToastService();
 
     /* Route → Gerätesitzung. Nur Geräte-Screens tragen einen Namen. */

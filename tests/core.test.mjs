@@ -9,6 +9,7 @@ import { RemoteService } from '../src/core/services/BaseService.js';
 import { FeatureMonitor } from '../src/core/features/FeatureMonitor.js';
 import { FeatureRegistry } from '../src/core/features/FeatureRegistry.js';
 import { NavigationService } from '../src/core/navigation/NavigationService.js';
+import { DeviceClassifier } from '../src/core/device/DeviceClassifier.js';
 import { DeviceSession } from '../src/core/device/DeviceSession.js';
 import { ToastService } from '../src/core/ToastService.js';
 
@@ -320,6 +321,21 @@ test('NavigationService: Deep-Link ohne History fällt per replace auf Home zur�
   assert.equal(win.history.state.depth, 0);
 });
 
+test('DeviceClassifier: teilt die Geräteklassen der Materialprofile', () => {
+  const classifier = new DeviceClassifier();
+
+  assert.deepEqual(classifier.classify('Dell Latitude 5420'), {
+    id: 'laptop',
+    label: 'Notebook',
+    icon: 'laptop',
+  });
+  assert.equal(classifier.classify('iPhone 14 Pro').icon, 'smartphone');
+  assert.equal(classifier.classify('Bosch Kühlschrank Serie 6').icon, 'snowflake');
+  assert.equal(classifier.classify('Irgendein Gerät').id, 'generic');
+  assert.equal(classifier.classify('Irgendein Gerät').icon, 'recycle');
+  assert.equal(classifier.classify('').id, 'generic');
+});
+
 test('DeviceSession: open/update/select und Scan-Historie', () => {
   const session = new DeviceSession({ initialName: 'Startgerät' });
   const snapshots = [];
@@ -327,12 +343,17 @@ test('DeviceSession: open/update/select und Scan-Historie', () => {
 
   session.open('Dell Latitude 5420', { rawText: 'Service Tag ABC', candidates: ['Dell'] });
   assert.equal(session.name, 'Dell Latitude 5420');
+  assert.equal(session.deviceClass.id, 'laptop');
+  assert.equal(session.deviceClass.icon, 'laptop');
   assert.equal(session.rawText, 'Service Tag ABC');
   assert.equal(session.recentScans.length, 1);
   assert.equal(session.recentScans[0].meta, 'Erkannt via Scan');
+  assert.equal(session.recentScans[0].deviceClass.label, 'Notebook');
+  assert.equal(session.recentScans[0].deviceClass.icon, 'laptop');
 
   // Duplikate wandern nach oben statt doppelt zu erscheinen.
   session.open('iPhone 14 Pro');
+  assert.equal(session.recentScans[0].deviceClass.icon, 'smartphone');
   session.open('Dell Latitude 5420');
   assert.equal(session.recentScans.length, 2);
   assert.equal(session.recentScans[0].name, 'Dell Latitude 5420');
@@ -341,17 +362,28 @@ test('DeviceSession: open/update/select und Scan-Historie', () => {
   const order = session.recentScans.map((entry) => entry.id);
   session.select('iPhone 14 Pro');
   assert.equal(session.name, 'iPhone 14 Pro');
+  assert.equal(session.deviceClass.id, 'smartphone');
   assert.deepEqual(session.recentScans.map((entry) => entry.id), order);
 
   // Korrektur ergänzt die Historie.
   session.update('Google Pixel 7');
   assert.equal(session.name, 'Google Pixel 7');
+  assert.equal(session.deviceClass.id, 'smartphone');
   assert.equal(session.recentScans[0].meta, 'Korrigiert');
 
   // Route übernimmt den Namen, ohne die Typenschild-Daten zu verlieren.
   session.adoptRouteName('Fairphone 5');
   assert.equal(session.name, 'Fairphone 5');
   assert.ok(snapshots.length >= 5);
+});
+
+test('DeviceSession: unbekanntes Gerät wird nicht als Smartphone klassifiziert', () => {
+  const session = new DeviceSession({ initialName: 'Startgerät' });
+  session.open('Unbekanntes Ding 3000');
+
+  assert.equal(session.deviceClass.id, 'generic');
+  assert.equal(session.deviceClass.icon, 'recycle');
+  assert.equal(session.recentScans[0].deviceClass.icon, 'recycle');
 });
 
 test('ToastService: Anzeige, Ablauf und Aufräumen', async () => {

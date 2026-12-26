@@ -18,7 +18,7 @@ export function RecentScans({ items = [], onOpen }) {
       {items.map((item) => (
         <button key={item.id} className="recent-item" onClick={() => onOpen?.(item)}>
           <span className="recent-item__icon" aria-hidden="true">
-            <Icon name={item.icon || 'smartphone'} size={20} />
+            <Icon name={item.deviceClass.icon} size={20} />
           </span>
           <span className="recent-item__body">
             <strong>{item.name}</strong>

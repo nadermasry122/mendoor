@@ -47,6 +47,7 @@ export function AppProvider({ children }) {
       goBack: container.navigation.goBack,
       canonicalizeGuide: container.navigation.canonicalizeGuide,
       currentDevice: session.name,
+      deviceClass: session.deviceClass,
       deviceContext: {
         name: session.name,
         rawText: session.rawText,

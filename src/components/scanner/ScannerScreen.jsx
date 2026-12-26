@@ -218,7 +218,7 @@ export function ScannerScreen() {
                   onClick={() => openRecent(item)}
                 >
                   <span className="cam-side__recent-icon" aria-hidden="true">
-                    <Icon name={item.icon || 'smartphone'} size={16} />
+                    <Icon name={item.deviceClass.icon} size={16} />
                   </span>
                   <span className="cam-side__recent-body">
                     <strong>{item.name}</strong>

@@ -13,6 +13,17 @@ test.describe('Ergebnis-Screen', () => {
     await expect(page.locator('.scanner-screen')).toBeVisible();
   });
 
+  test('Produktkarte zeigt die Geräteklasse passend zum Gerät', async ({ page }) => {
+    await gotoResult(page, 'Dell Latitude 5420');
+    await expect(page.locator('.product-tag')).toContainText('Notebook');
+
+    await gotoResult(page, 'iPhone 14 Pro');
+    await expect(page.locator('.product-tag')).toContainText('Smartphone');
+
+    await gotoResult(page, 'Unbekanntes Ding');
+    await expect(page.locator('.product-tag')).toContainText('Elektrogerät');
+  });
+
   test('Menüzeile „Einzelheiten“ öffnet Gerätedaten und Materialzusammensetzung zusammen', async ({ page }) => {
     await gotoResult(page);
 

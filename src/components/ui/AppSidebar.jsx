@@ -79,7 +79,7 @@ export function AppSidebar() {
                 onClick={() => openRecent(item)}
               >
                 <span className="sidebar-recent__icon" aria-hidden="true">
-                  <Icon name={item.icon || 'smartphone'} size={17} />
+                  <Icon name={item.deviceClass.icon} size={17} />
                 </span>
                 <span className="sidebar-recent__body">
                   <strong>{item.name}</strong>

@@ -17,7 +17,7 @@ import { resolveMaterialProfile } from '../../lib/materials.js';
 import { useDeviceSpecs } from '../../hooks/useDeviceSpecs.js';
 
 export function ResultScreen() {
-  const { currentDevice, navigate, goBack, showToast } = useApp();
+  const { currentDevice, deviceClass, navigate, goBack, showToast } = useApp();
   // Immer nur ein Disclosure-Bereich zugleich geöffnet (Apple-HIG-Muster).
   const [openPanel, setOpenPanel] = useState(null);
   const toggle = (id) => setOpenPanel((cur) => (cur === id ? null : id));
@@ -44,7 +44,7 @@ export function ResultScreen() {
       <div className="scroll">
         <div className="result-layout">
           <div className="result-overview">
-            <ProductCard device={currentDevice} />
+            <ProductCard device={currentDevice} deviceClass={deviceClass} />
             <ScoreRow profile={materialProfile} />
           </div>
 

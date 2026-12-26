@@ -19,9 +19,9 @@ import {
   MATERIAL_PROFILES,
   MATERIAL_QUALITY,
   MATERIAL_SOURCES,
-  PROFILE_MATCHERS,
   WEIGHT_OVERRIDES,
 } from '../constants/materials.js';
+import { DeviceClassifier } from '../core/device/DeviceClassifier.js';
 
 /*
  * Bauteile, die nicht in den Studienprofilen stehen, aber aus
@@ -50,15 +50,13 @@ export const COMPONENT_GROUPS = {
    dann bleibt es bei den Klassenwerten. */
 const MAX_COMPONENT_SHARE = 0.85;
 
-/* Gerätename → Profil-ID. Erster Treffer gewinnt (Reihenfolge in
-   constants/materials.js entscheidet, z. B. LED-TV vor Lampe). */
+/* Gerätename → Profil-ID. Die Klassifikation selbst liegt in der
+   DeviceClassifier-Klasse, damit Session und Materialbilanz dieselbe
+   Zuordnung nutzen. */
+const deviceClassifier = new DeviceClassifier();
+
 export function detectProfileId(device) {
-  const name = String(device || '').trim();
-  if (!name) return 'generic';
-  for (const [pattern, id] of PROFILE_MATCHERS) {
-    if (pattern.test(name)) return id;
-  }
-  return 'generic';
+  return deviceClassifier.detectId(device);
 }
 
 /* Typisches Gerätegewicht in Gramm — Herstellerangabe, sonst Klassenwert. */

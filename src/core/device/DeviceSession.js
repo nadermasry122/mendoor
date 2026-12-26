@@ -1,4 +1,5 @@
 import { Observable } from '../Observable.js';
+import { DeviceClassifier } from './DeviceClassifier.js';
 import { DEMO_DEVICE } from '../../constants/content.js';
 
 const MAX_RECENT = 5;
@@ -20,12 +21,19 @@ const MAX_CANDIDATES = 8;
    ══════════════════════════════════════════════════════════════ */
 export class DeviceSession extends Observable {
   #state;
+  #classifier;
 
-  constructor({ initialName = DEMO_DEVICE, defaultDevice = DEMO_DEVICE } = {}) {
+  constructor({
+    initialName = DEMO_DEVICE,
+    defaultDevice = DEMO_DEVICE,
+    classifier = new DeviceClassifier(),
+  } = {}) {
     super();
+    this.#classifier = classifier;
     const name = String(initialName || defaultDevice).trim() || defaultDevice;
     this.#state = {
       name,
+      deviceClass: this.#classifier.classify(name),
       rawText: '',
       candidates: [],
       recentScans: [],
@@ -36,6 +44,10 @@ export class DeviceSession extends Observable {
 
   get name() {
     return this.#state.name;
+  }
+
+  get deviceClass() {
+    return this.#state.deviceClass;
   }
 
   get rawText() {
@@ -54,11 +66,13 @@ export class DeviceSession extends Observable {
     const trimmed = this.#normalize(name);
     if (!trimmed) return null;
 
+    const deviceClass = this.#classifier.classify(trimmed);
     this.#setState({
       name: trimmed,
+      deviceClass,
       rawText: String(meta.rawText || '').slice(0, MAX_RAW_TEXT),
       candidates: Array.isArray(meta.candidates) ? meta.candidates.slice(0, MAX_CANDIDATES) : [],
-      recentScans: this.#withEntry(trimmed, meta.label || 'Erkannt via Scan'),
+      recentScans: this.#withEntry(trimmed, meta.label || 'Erkannt via Scan', deviceClass),
     });
     return trimmed;
   }
@@ -67,10 +81,12 @@ export class DeviceSession extends Observable {
     const trimmed = this.#normalize(name);
     if (!trimmed) return null;
 
+    const deviceClass = this.#classifier.classify(trimmed);
     this.#setState({
       ...this.#state,
       name: trimmed,
-      recentScans: this.#withEntry(trimmed, 'Korrigiert'),
+      deviceClass,
+      recentScans: this.#withEntry(trimmed, 'Korrigiert', deviceClass),
     });
     return trimmed;
   }
@@ -79,7 +95,11 @@ export class DeviceSession extends Observable {
   select(name) {
     const trimmed = this.#normalize(name);
     if (!trimmed) return null;
-    this.#setState({ ...this.#state, name: trimmed });
+    this.#setState({
+      ...this.#state,
+      name: trimmed,
+      deviceClass: this.#classifier.classify(trimmed),
+    });
     return trimmed;
   }
 
@@ -87,7 +107,11 @@ export class DeviceSession extends Observable {
   adoptRouteName(name) {
     const trimmed = this.#normalize(name);
     if (!trimmed || trimmed === this.#state.name) return null;
-    this.#setState({ ...this.#state, name: trimmed });
+    this.#setState({
+      ...this.#state,
+      name: trimmed,
+      deviceClass: this.#classifier.classify(trimmed),
+    });
     return trimmed;
   }
 
@@ -100,11 +124,11 @@ export class DeviceSession extends Observable {
     return String(name || '').trim();
   }
 
-  #withEntry(name, label) {
+  #withEntry(name, label, deviceClass) {
     const entry = {
       id: `${name}-${Date.now()}`,
       name,
-      icon: 'smartphone',
+      deviceClass,
       meta: label,
     };
     const withoutDupe = this.#state.recentScans.filter((item) => item.name !== name);
