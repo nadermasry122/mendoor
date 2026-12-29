@@ -45,9 +45,9 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(11, 16, 14, 0.04) 0%,
-    rgba(11, 16, 14, 0.34) 48%,
-    rgba(11, 16, 14, 0.82) 100%
+    rgba(11, 16, 14, 0.02) 0%,
+    rgba(11, 16, 14, 0.17) 48%,
+    rgba(11, 16, 14, 0.41) 100%
   );
 }
 .hero__content {
