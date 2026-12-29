@@ -214,10 +214,11 @@ verbrauchen **kein** Kontingent:
 | `ai` | Workers-AI-Binding vorhanden |
 | `vision` | Cloud-Vision-Schlüssel gebunden |
 
-Fällt `/api/health` selbst aus, prüft der Client iFixit **direkt im
-Browser**. Ist der Worker nicht erreichbar (Netz/5xx), werden die
-Worker-Dienste rot; fehlt nur die Statusroute (4xx, z. B. älterer Deploy),
-bleiben sie grau — „rot“ ist also immer eine echte Aussage.
+Fällt `/api/health` selbst aus, prüft der Client iFixit separat über den
+Worker-Proxy `/api/ifixit/*` (bzw. den direkten API-Fallback). Ist der Worker
+nicht erreichbar (Netz/5xx), werden die Worker-Dienste rot; fehlt nur die
+Statusroute (4xx, z. B. älterer Deploy), bleiben sie grau — „rot“ ist also
+immer eine echte Aussage.
 
 ### Reparaturassistent: App-Daten als Quelle
 
@@ -319,6 +320,21 @@ bricht ohne ausdrückliche Bestätigung ab:
 ```bash
 CONFIRM_PROD_DEPLOY=1 npm run deploy:prod
 ```
+
+### iFixit-API-Schlüssel (Pflicht ab 01.01.2027)
+
+Der Client spricht iFixit über den Worker-Proxy `/api/ifixit/*` an; der
+Schlüssel bleibt im Worker (Binding `IFIXIT_API_KEY`, siehe `wrangler.jsonc`
+und `wrangler.testing.jsonc`). Secret einmalig im Cloudflare Secrets Store
+anlegen (interaktive Eingabe, nicht in Dateien/Commits):
+
+```bash
+npx wrangler secrets-store secret create 474f30c9972f4137a00753d09323ea56 \
+  --name IFIXIT_API_KEY --scopes workers --remote
+```
+
+Lokal funktioniert der Worker ohne Schlüssel weiter (anonyme Aufrufe bis zur
+Schlüsselpflicht); danach liefert iFixit ohne gültigen Schlüssel `401`.
 
 ### Stand der Worker
 

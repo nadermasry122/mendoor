@@ -10,7 +10,7 @@ const WORKER_FEATURES = ['specs', 'archive', 'websearch', 'ai', 'vision'];
    alle Remote-Features gehen auf „wird geprüft“, dann übernimmt der
    Store das Ergebnis. Fällt die Abfrage selbst aus, wird differenziert:
 
-     · iFixit läuft direkt im Browser → separat prüfen
+     · iFixit läuft über den Worker-Proxy (mit direktem API-Fallback) → separat prüfen
      · Worker nicht erreichbar (Netz/5xx) → Worker-Features rot
      · Statusroute fehlt (4xx, z. B. älterer Deploy) → grau, nicht rot
 
@@ -52,7 +52,7 @@ export class FeatureMonitor {
   }
 
   async #probeFallback(workerError) {
-    /* iFixit ist unabhängig vom Worker — direkt prüfen. */
+    /* iFixit separat prüfen (Proxy bzw. direkter Fallback im Dienst). */
     try {
       const { latencyMs } = await this.#services.guides.ping();
       this.#status.up('guides', { latencyMs });

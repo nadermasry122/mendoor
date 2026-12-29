@@ -1,4 +1,5 @@
 import { json } from './http.js';
+import { ifixitHeaders, readSecret } from './secrets.js';
 
 /* ══════════════════════════════════════════════════════════════
    /api/health — Ampel aller Remote-Quellen des MVP
@@ -48,8 +49,11 @@ export class HealthChecker {
 
   get probes() {
     return [
-      new HealthProbe('guides', () =>
-        this.#getJson('https://www.ifixit.com/api/2.0/search/iphone?doctypes=guide&limit=1')
+      new HealthProbe('guides', async () =>
+        this.#getJson(
+          'https://www.ifixit.com/api/2.0/search/iphone?filter=guide&limit=1',
+          await ifixitHeaders(this.#env)
+        )
       ),
       new HealthProbe('specs', () =>
         this.#getJson(
@@ -92,13 +96,14 @@ export class HealthChecker {
     }
   }
 
-  async #getJson(url) {
+  async #getJson(url, extraHeaders = {}) {
     const response = await this.#fetchImpl(url, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
         /* Wikimedia verlangt einen aussagekräftigen User-Agent (sonst 403). */
         'User-Agent': 'mendooR/1.0 (student project)',
+        ...extraHeaders,
       },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
@@ -110,8 +115,8 @@ export class HealthChecker {
 
   async #requireSecret(binding, label) {
     const store = this.#env[binding];
-    if (!store || typeof store.get !== 'function') throw new Error(`${label} nicht gebunden`);
-    const secret = await store.get();
+    if (!store) throw new Error(`${label} nicht gebunden`);
+    const secret = await readSecret(store);
     if (!secret) throw new Error(`${label} nicht konfiguriert`);
     return secret;
   }

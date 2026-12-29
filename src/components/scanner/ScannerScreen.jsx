@@ -19,7 +19,11 @@ import { DebugPanel } from './DebugPanel.jsx';
 export function ScannerScreen() {
   const { navigate, goBack, openDevice, selectRecent, probeServices, showToast, recentScans } =
     useApp();
-  const { vision } = useServices();
+  const { vision, guides } = useServices();
+  const suggestModels = useCallback(
+    (query, options) => guides.suggestModels(query, options),
+    [guides]
+  );
 
   /*
    * Abschluss eines Scans: Gerät setzen und Ergebnis-Screen öffnen.
@@ -238,6 +242,7 @@ export function ScannerScreen() {
         manual={Boolean(sheet?.manual)}
         raw={sheet?.raw}
         candidates={sheet?.candidates || []}
+        onSuggest={suggestModels}
         onCancel={cancel}
         onConfirm={confirm}
       />

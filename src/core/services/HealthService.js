@@ -5,8 +5,8 @@
  * (functions/health.js, 60 s Cache) und antwortet mit einer Ampel je
  * Feature. So kostet die Statusanzeige weder Tavily-Kontingent noch
  * KI-Tokens. Ist der Endpunkt selbst nicht verfügbar, entscheidet der
- * FeatureMonitor über den Fallback (direkte iFixit-Prüfung, sonst
- * „unbekannt“ statt falschem Rot).
+ * FeatureMonitor über den Fallback (separate iFixit-Prüfung über Proxy
+ * bzw. direkte API, sonst „unbekannt“ statt falschem Rot).
  */
 export class HealthService {
   #http;

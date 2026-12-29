@@ -13,6 +13,13 @@ import { DeviceClassifier } from '../src/core/device/DeviceClassifier.js';
 import { DeviceSession } from '../src/core/device/DeviceSession.js';
 import { TypePlateClassifier } from '../src/core/scanner/TypePlateClassifier.js';
 import { ToastService } from '../src/core/ToastService.js';
+import { IfixitService } from '../src/core/services/IfixitService.js';
+import {
+  normalizeSearchTerm,
+  matchesExactSearchTerm,
+  classifyGuideMatches,
+  classifyModelSuggestions,
+} from '../src/lib/search.js';
 
 /* ── Testfenster: echtes History-/Popstate-Verhalten ohne Browser ── */
 class FakeWindow {
@@ -451,6 +458,209 @@ test('DeviceSession: unbekanntes Gerät wird nicht als Smartphone klassifiziert'
   assert.equal(session.deviceClass.id, 'generic');
   assert.equal(session.deviceClass.icon, 'recycle');
   assert.equal(session.recentScans[0].deviceClass.icon, 'recycle');
+});
+
+test('IfixitService: exakt, verwandt und leer ohne Fuzzy-Logik', async () => {
+  const guide = (id, subject, title = subject) => ({
+    dataType: 'guide',
+    guideid: id,
+    subject,
+    title,
+  });
+
+  const makeService = (responses) => {
+    const status = new FeatureStatusStore([{ id: 'guides', label: 'iFixit' }]);
+    const calls = [];
+    const http = {
+      getJson: async (url) => {
+        const query = decodeURIComponent(url.match(/\/search\/([^?]+)/)[1]);
+        calls.push(query);
+        const next = responses.shift();
+        if (next instanceof Error) throw next;
+        return { results: next };
+      },
+    };
+    return { service: new IfixitService({ status, http }), status, calls };
+  };
+
+  // Normalisierung: Groß-/Kleinschreibung, Akzente, Trennzeichen, Leerzeichen.
+  assert.equal(normalizeSearchTerm('  Dell-Latitude/5420  '), 'dell latitude 5420');
+  assert.equal(normalizeSearchTerm('Volvo_XC70'), 'volvo xc70');
+  assert.equal(normalizeSearchTerm(null), '');
+
+  // Exakter Abgleich trennt Modellvarianten und ignoriert Zusätze im Titel.
+  assert.equal(matchesExactSearchTerm('Volvo XC70', guide(1, 'Volvo XC70')), true);
+  assert.equal(matchesExactSearchTerm('volvo-xc70', guide(1, 'Volvo XC70')), true);
+  assert.equal(matchesExactSearchTerm('Volvo XC70', guide(1, 'Volvo XC90')), false);
+  assert.equal(matchesExactSearchTerm('iPhone 14 Pro', guide(1, 'iPhone 14 Pro Max')), false);
+  assert.equal(matchesExactSearchTerm('Dell Latitude 5420', guide(1, 'Dell Latitude 5420 Pro')), false);
+  assert.equal(
+    matchesExactSearchTerm('Dell Latitude 5420', { guideid: 1, title: 'Dell Latitude 5420 Akku austauschen' }),
+    false,
+    'Zusätze im Titel gelten nicht als exakter Modelltreffer'
+  );
+  assert.equal(
+    matchesExactSearchTerm('Dell Latitude 5420', { guideid: 1, title: 'Dell Latitude 5420' }),
+    true,
+    'ohne subject dient ein exakt gleicher Titel als Vergleichswert'
+  );
+  assert.equal(
+    matchesExactSearchTerm('Dell Latitude 5420', {
+      guideid: 1,
+      subject: 'Battery',
+      title: 'Dell Latitude 5420 Battery Replacement',
+      category: 'Dell Latitude 5420',
+    }),
+    true,
+    'echte iFixit-Form: Gerätename steht in category, subject ist das Bauteil'
+  );
+  assert.equal(
+    matchesExactSearchTerm('Dell Latitude 5420', {
+      guideid: 1,
+      subject: 'Battery',
+      title: 'Dell Latitude 5420 Battery Replacement',
+      category: 'Dell Latitude 5420 Pro',
+    }),
+    false
+  );
+  assert.equal(
+    matchesExactSearchTerm('iPhone 14 Pro', { dataType: 'wiki', display_title: 'iPhone 14 Pro' }),
+    true
+  );
+  assert.equal(classifyGuideMatches('Volvo XC70', []), 'none');
+  assert.equal(classifyGuideMatches('Volvo XC70', [guide(1, 'Volvo XC90')]), 'related');
+  assert.equal(classifyGuideMatches('Volvo XC70', [guide(1, 'Volvo XC90'), guide(2, 'Volvo XC70')]), 'exact');
+
+  // Live-Vorschläge: exakt, ähnlich, leer; Duplikate und leere Werte ignoriert.
+  assert.deepEqual(classifyModelSuggestions('Dell Latitude 5420', ['Dell Latitude 5420', 'Dell Latitude 14 5420 Rugged']), {
+    match: 'exact',
+    suggestions: [],
+  });
+  assert.deepEqual(classifyModelSuggestions('Volvo XC70', ['Volvo XC90 2018', 'volvo xc90 2018', '2002 - 2014 Volvo XC90']), {
+    match: 'related',
+    suggestions: ['Volvo XC90 2018', '2002 - 2014 Volvo XC90'],
+  });
+  assert.deepEqual(classifyModelSuggestions('Volvo XC70', []), { match: 'none', suggestions: [] });
+  assert.deepEqual(classifyModelSuggestions('', ['Volvo XC90']), { match: 'none', suggestions: [] });
+
+  // 1) Exakter Treffer: erste Kaskadenstufe gewinnt, Ampel bleibt grün.
+  {
+    const { service, status, calls } = makeService([[guide(1, 'Dell Latitude 5420')]]);
+    const result = await service.searchForDevice('Dell Latitude 5420');
+    assert.equal(result.match, 'exact');
+    assert.equal(result.query, 'Dell Latitude 5420');
+    assert.equal(result.results.length, 1);
+    assert.deepEqual(result.queries, ['Dell Latitude 5420']);
+    assert.deepEqual(calls, ['Dell Latitude 5420']);
+    assert.equal(status.get('guides').status, FeatureState.UP);
+  }
+
+  // 2) Kein exakter Treffer, aber breitere Kaskade liefert verwandtes Modell.
+  {
+    const { service, status, calls } = makeService([[], [guide(2, 'Volvo XC90')]]);
+    const result = await service.searchForDevice('Volvo XC70');
+    assert.equal(result.match, 'related');
+    assert.equal(result.query, 'Volvo');
+    assert.equal(result.results[0].subject, 'Volvo XC90');
+    assert.deepEqual(result.queries, ['Volvo XC70', 'Volvo']);
+    assert.deepEqual(calls, ['Volvo XC70', 'Volvo']);
+    assert.equal(status.get('guides').status, FeatureState.UP, 'Fallback ist kein Dienstfehler');
+  }
+
+  // 3) Leer: alle Kaskadenschritte ohne Ergebnis, Ampel bleibt grün.
+  {
+    const { service, status, calls } = makeService([[], []]);
+    const result = await service.searchForDevice('Nichts Da');
+    assert.equal(result.match, 'none');
+    assert.equal(result.query, null);
+    assert.deepEqual(result.results, []);
+    assert.deepEqual(calls, ['Nichts Da', 'Nichts']);
+    assert.equal(status.get('guides').status, FeatureState.UP, 'Leerer Treffer ist kein Dienstfehler');
+  }
+
+  // 4) Echter API-/Netzfehler: weiterhin Fehlerzustand und Ampel rot.
+  {
+    const failure = new FeatureError('offline', { code: ErrorCode.NETWORK });
+    const { service, status } = makeService([failure]);
+    await assert.rejects(service.searchForDevice('Dell Latitude 5420'), failure);
+    assert.equal(status.get('guides').status, FeatureState.DOWN);
+  }
+});
+
+test('IfixitService: Live-Vorschläge über /suggest ohne Statusflackern', async () => {
+  const status = new FeatureStatusStore([{ id: 'guides', label: 'iFixit' }]);
+  const calls = [];
+  const http = {
+    getJson: async (url, options) => {
+      calls.push({ url, signal: options?.signal });
+      if (url.includes('/suggest/offline')) {
+        throw new FeatureError('offline', { code: ErrorCode.NETWORK });
+      }
+      return {
+        results: [
+          { dataType: 'wiki', display_title: 'Volvo XC90 2018' },
+          { dataType: 'wiki', display_title: '2002 - 2014 Volvo XC90' },
+          { dataType: 'wiki', title: 'Volvo_XC90_2018' },
+          { dataType: 'guide', display_title: 'Volvo XC90 Akku' },
+          null,
+        ],
+      };
+    },
+  };
+  const service = new IfixitService({ status, http });
+  const signal = new AbortController().signal;
+
+  assert.deepEqual(await service.suggestModels('V'), [], 'zu kurze Eingabe fragt nicht ab');
+  assert.equal(calls.length, 0);
+
+  const names = await service.suggestModels('  Volvo   XC70 ', { signal });
+  assert.deepEqual(names, ['Volvo XC90 2018', '2002 - 2014 Volvo XC90']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/suggest\/Volvo%20XC70\?/);
+  assert.match(calls[0].url, /doctypes=device/);
+  assert.match(calls[0].url, /langid=de/);
+  assert.match(calls[0].url, /fallbackToDefaultLanguage=true/);
+  assert.equal(calls[0].signal, signal);
+  assert.equal(status.get('guides').status, FeatureState.UNKNOWN, 'Vorschläge ändern die Ampel nicht');
+
+  await assert.rejects(service.suggestModels('offline'), FeatureError);
+  assert.equal(status.get('guides').status, FeatureState.UNKNOWN, 'Fehler bleibt im Fallback der UI');
+});
+
+test('IfixitService: Worker-Proxy zuerst, direkter Fallback nur bei fehlendem Proxy', async () => {
+  const status = new FeatureStatusStore([{ id: 'guides', label: 'iFixit' }]);
+  const urls = [];
+  const http = {
+    getJson: async (url) => {
+      urls.push(url);
+      if (url.startsWith('/api/ifixit/')) {
+        throw new FeatureError('Antwort ist kein gültiges JSON', {
+          code: ErrorCode.INVALID_RESPONSE,
+          httpStatus: 200,
+        });
+      }
+      return {
+        results: [
+          {
+            dataType: 'guide',
+            guideid: 1,
+            title: 'Dell Latitude 5420 Battery Replacement',
+            subject: 'Battery',
+            category: 'Dell Latitude 5420',
+          },
+        ],
+      };
+    },
+  };
+  const service = new IfixitService({ status, http });
+
+  const result = await service.searchForDevice('Dell Latitude 5420');
+  assert.equal(result.match, 'exact');
+  assert.deepEqual(urls, [
+    '/api/ifixit/search/Dell%20Latitude%205420?filter=guide&limit=15',
+    'https://www.ifixit.com/api/2.0/search/Dell%20Latitude%205420?filter=guide&limit=15',
+  ]);
+  assert.equal(status.get('guides').status, FeatureState.UP);
 });
 
 test('ToastService: Anzeige, Ablauf und Aufräumen', async () => {

@@ -42,6 +42,46 @@ test.describe('Scanner', () => {
     await expect(page.locator('.sheet[data-open="true"]')).toBeVisible();
   });
 
+  test('manuelle Eingabe: Live-Hinweis für exaktes und ähnliches Modell', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.scanner-box').click();
+    await page.locator('.cam-manual').click();
+
+    const input = page.locator('.ocr-input');
+    await input.fill('Dell Latitude 5420');
+    await expect(page.locator('.ocr-live__exact')).toHaveText(
+      'Genaues Modell „Dell Latitude 5420“ gefunden.'
+    );
+    await expect(page.locator('.ocr-live__missing')).toHaveCount(0);
+
+    await input.fill('Volvo XC70');
+    await expect(page.locator('.ocr-live__missing')).toHaveText(
+      'Genaues Modell „Volvo XC70“ nicht gefunden.'
+    );
+    await expect(page.locator('.ocr-live__related')).toHaveText('Ähnliche Modelle gefunden:');
+    const chips = page.locator('.ocr-suggestion');
+    await expect(chips).toHaveCount(2);
+    await expect(chips.first()).toHaveText('Volvo XC90 2018');
+
+    await chips.first().click();
+    await expect(input).toHaveValue('Volvo XC90 2018');
+    await expect(page.locator('.ocr-live__exact')).toContainText('Volvo XC90 2018');
+  });
+
+  test('manuelle Eingabe: Vorschlagsfehler blockiert die Suche nicht', async ({ page }) => {
+    page.mock.failSuggest = true;
+    await page.goto('/');
+    await page.locator('.scanner-box').click();
+    await page.locator('.cam-manual').click();
+    await page.locator('.ocr-input').fill(DEVICE);
+
+    await expect(page.locator('.ocr-live__fallback')).toContainText('nicht verfügbar');
+    await expect(page.locator('.ocr-live__missing')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Anleitungen suchen' }).click();
+    await expect(page.locator('.product-card h2')).toHaveText(DEVICE);
+  });
+
   test('OCR-Auslöser: Vorschläge, Chip-Auswahl und Bestätigung', async ({ page }) => {
     await page.goto('/');
     await page.locator('.scanner-box').click();

@@ -48,6 +48,82 @@ export function buildQueryCascade(device) {
   return [...new Set(cascade)];
 }
 
+/*
+ * Normalisierung für den Exakt-Abgleich (nur Darstellung/Trennzeichen,
+ * keine Fuzzy-Logik): Groß-/Kleinschreibung, Akzente, gängige Trennzeichen
+ * und mehrfache Leerzeichen werden vereinheitlicht.
+ */
+export function normalizeSearchTerm(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/*
+ * Exakter Treffer: Der Suchbegriff muss vollständig mit einer
+ * Modellbezeichnung des Ergebnisses übereinstimmen. iFixit liefert bei
+ * Anleitungen den Gerätenamen in `category` (das `subject` ist dort das
+ * Bauteil, z. B. „Battery“); bei Geräte-/Wiki-Treffern steht er in
+ * `display_title` bzw. `title`. Varianten wie XC70/XC90 oder Pro/Pro Max
+ * bleiben dadurch getrennt.
+ */
+export function matchesExactSearchTerm(searchTerm, result) {
+  const target = normalizeSearchTerm(searchTerm);
+  if (!target || !result || typeof result !== 'object') return false;
+
+  return ['category', 'model', 'subject', 'display_title', 'title'].some(
+    (field) => normalizeSearchTerm(result[field]) === target
+  );
+}
+
+/* Trefferart für die Anleitungssuche: exact | related | none. */
+export function classifyGuideMatches(searchTerm, results) {
+  if (!Array.isArray(results) || results.length === 0) return 'none';
+  return results.some((result) => matchesExactSearchTerm(searchTerm, result))
+    ? 'exact'
+    : 'related';
+}
+
+/*
+ * Live-Vorschläge der manuellen Eingabe einordnen: exact | related | none.
+ * Die Vorschläge sind reine Modellnamen (Strings) oder Objekte mit Titel.
+ * Bei exaktem Treffer werden keine verwandten Modelle angezeigt; sonst
+ * bleiben die ähnlichen Modelle als antippbare Orientierung erhalten.
+ */
+export function classifyModelSuggestions(searchTerm, suggestions) {
+  const target = normalizeSearchTerm(searchTerm);
+  if (!target) return { match: 'none', suggestions: [] };
+
+  const unique = [];
+  const seen = new Set();
+  for (const item of Array.isArray(suggestions) ? suggestions : []) {
+    const raw =
+      typeof item === 'string'
+        ? item
+        : item && typeof item === 'object'
+          ? item.display_title || item.title || item.model || item.name || ''
+          : '';
+    const name = String(raw).replace(/\s+/g, ' ').trim();
+    const key = normalizeSearchTerm(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(name);
+  }
+
+  const exact = unique.some((name) => normalizeSearchTerm(name) === target);
+  if (exact) return { match: 'exact', suggestions: [] };
+
+  const related = unique.filter((name) => normalizeSearchTerm(name) !== target).slice(0, 6);
+  return related.length > 0
+    ? { match: 'related', suggestions: related }
+    : { match: 'none', suggestions: [] };
+}
+
 /* iFixit-Schwierigkeit (string oder {name}) → deutsches Label + CSS-Stufe. */
 export function mapDifficulty(diff) {
   if (!diff) return null;

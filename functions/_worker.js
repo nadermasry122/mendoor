@@ -1,11 +1,12 @@
 // mendooR Worker – routes /api/* to serverless functions, everything else to static files.
-// Requires Secrets Store bindings named GOOGLE_VISION_API_KEY and TAVILY_API_KEY (see wrangler.jsonc).
+// Requires Secrets Store bindings named GOOGLE_VISION_API_KEY, TAVILY_API_KEY and IFIXIT_API_KEY (see wrangler.jsonc).
 // KI-Assistenz: fragebezogener Reparaturassistent (ADR D9).
 
 import { searchArchiveItems, searchWebItems } from './sources.js';
 import { handleAi } from './ai.js';
 import { lookupDeviceSpecs } from './specs.js';
 import { handleHealth } from './health.js';
+import { handleIfixit } from './ifixit.js';
 import { CORS, json } from './http.js';
 
 export default {
@@ -50,6 +51,11 @@ export default {
     // ── Tavily web search (trusted-domain articles) ──
     if (url.pathname === '/api/websearch') {
       return handleWebSearch(request, env);
+    }
+
+    // ── iFixit-Proxy (API-Schlüssel bleibt serverseitig) ──
+    if (url.pathname.startsWith('/api/ifixit/')) {
+      return handleIfixit(request, env);
     }
 
     // ── RAG + Workers AI assistance (ADR D9) ──

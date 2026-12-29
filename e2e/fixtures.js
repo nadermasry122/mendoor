@@ -32,6 +32,8 @@ export function visionPayload() {
   };
 }
 
+/* iFixit liefert bei Anleitungen den Gerätenamen in `category` und das
+   Bauteil in `subject` — die Fixtures bilden diese echte Form ab. */
 export function guideSearchResults() {
   return {
     results: [
@@ -39,8 +41,8 @@ export function guideSearchResults() {
         dataType: 'guide',
         guideid: 111,
         title: 'Dell Latitude 5420 Akku austauschen',
-        subject: 'Dell Latitude 5420',
-        category: 'Laptop',
+        subject: 'Akku',
+        category: 'Dell Latitude 5420',
         difficulty: 'Moderate',
         type: 'replacement',
         image: { standard: 'https://img.example/guide1.jpg' },
@@ -49,13 +51,63 @@ export function guideSearchResults() {
         dataType: 'guide',
         guideid: 112,
         title: 'Dell Latitude 5420 Tastatur austauschen',
-        subject: 'Dell Latitude 5420',
-        category: 'Laptop',
+        subject: 'Tastatur',
+        category: 'Dell Latitude 5420',
         difficulty: 'Easy',
         type: 'replacement',
         image: { standard: 'https://img.example/guide2.jpg' },
       },
     ],
+  };
+}
+
+export function relatedGuideSearchResults() {
+  return {
+    results: [
+      {
+        dataType: 'guide',
+        guideid: 211,
+        title: 'Volvo XC90 Akku austauschen',
+        subject: 'Akku',
+        category: 'Volvo XC90',
+        difficulty: 'Moderate',
+        type: 'replacement',
+        image: { standard: 'https://img.example/guide3.jpg' },
+      },
+      {
+        dataType: 'guide',
+        guideid: 212,
+        title: 'Volvo XC90 Bremsbeläge austauschen',
+        subject: 'Bremsbeläge',
+        category: 'Volvo XC90',
+        difficulty: 'Easy',
+        type: 'replacement',
+        image: { standard: 'https://img.example/guide4.jpg' },
+      },
+    ],
+  };
+}
+
+/* Live-Vorschläge des /suggest-Endpunkts (Gerätebezeichnungen). */
+export function suggestPayload(query) {
+  const clean = String(query || '').trim();
+  const lower = clean.toLowerCase();
+  let names = [];
+  if (lower.includes('volvo')) names = ['Volvo XC90 2018', '2002 - 2014 Volvo XC90'];
+  else if (lower.includes('iphone')) names = ['iPhone 14 Pro', 'iPhone 14 Pro Max'];
+  else if (lower.includes('dell') || lower.includes('latitude')) {
+    names = ['Dell Latitude 5420', 'Dell Latitude 14 5420 Rugged'];
+  }
+  return {
+    query: clean,
+    results: names.map((name, index) => ({
+      dataType: 'wiki',
+      wikiid: 900 + index,
+      namespace: 'CATEGORY',
+      langid: 'de',
+      title: name.replace(/\s+/g, '_'),
+      display_title: name,
+    })),
   };
 }
 
@@ -282,7 +334,9 @@ export const test = base.extend({
       failWeb: false,
       failVision: false,
       failGuides: false,
+      failSuggest: false,
       emptyGuides: false,
+      relatedGuides: false,
       emptyArchive: false,
       emptyWeb: false,
       emptySpecs: false,
@@ -421,15 +475,94 @@ export const test = base.extend({
       });
     });
 
-    /* 4) iFixit direkt (Client ruft die öffentliche API selbst auf). */
+    /* 4) iFixit-Proxy des Workers (Client spricht nur mit /api/ifixit/*). */
+    await page.route('**/api/ifixit/**', (route) => {
+      const url = new URL(route.request().url());
+      const path = url.pathname.slice('/api/ifixit'.length);
+      if (path.startsWith('/search/')) {
+        if (mock.failGuides) {
+          return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
+        }
+        const query = decodeURIComponent(path.slice('/search/'.length));
+        if (mock.relatedGuides) {
+          const payload = query === 'Volvo XC70' ? { results: [] } : relatedGuideSearchResults();
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(payload),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mock.emptyGuides ? { results: [] } : guideSearchResults()),
+        });
+      }
+      if (path.startsWith('/suggest/')) {
+        if (mock.failSuggest) {
+          return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
+        }
+        const query = decodeURIComponent(path.slice('/suggest/'.length));
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(suggestPayload(query)),
+        });
+      }
+      if (path.startsWith('/guides/')) {
+        const id = Number((path.match(/\/guides\/(\d+)/) || [])[1]);
+        const titles = {
+          111: 'Dell Latitude 5420 Akku austauschen',
+          112: 'Dell Latitude 5420 Tastatur austauschen',
+        };
+        const base = guideDetailPayload();
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ...base,
+            guideid: id || base.guideid,
+            title: titles[id] || base.title,
+            url: id ? `https://www.ifixit.com/Guide/${id}` : base.url,
+          }),
+        });
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' });
+    });
+
+    /* 5) iFixit direkt (Fallback bei fehlendem/älterem Worker-Proxy). */
     await page.route('https://www.ifixit.com/api/2.0/search/**', (route) => {
       if (mock.failGuides) {
         return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
+      }
+      const url = route.request().url();
+      const query = decodeURIComponent(url.split('/search/')[1].split('?')[0]);
+      if (mock.relatedGuides) {
+        /* Erste Kaskadenstufe (XC70) leer, breiterer Schritt liefert XC90. */
+        const payload = query === 'Volvo XC70' ? { results: [] } : relatedGuideSearchResults();
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(payload),
+        });
       }
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(mock.emptyGuides ? { results: [] } : guideSearchResults()),
+      });
+    });
+
+    await page.route('https://www.ifixit.com/api/2.0/suggest/**', (route) => {
+      if (mock.failSuggest) {
+        return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
+      }
+      const url = route.request().url();
+      const query = decodeURIComponent(url.split('/suggest/')[1].split('?')[0]);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(suggestPayload(query)),
       });
     });
 

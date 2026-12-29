@@ -11,10 +11,12 @@ import { guideSlugFromTitle } from '../../lib/routing.js';
 export function GuidesScreen() {
   const { currentDevice, navigate, goBack } = useApp();
   const { guides } = useServices();
-  const { status, data: results, reload } = useAsyncData(
+  const { status, data, reload } = useAsyncData(
     () => guides.searchForDevice(currentDevice),
     [currentDevice]
   );
+  const results = data?.results ?? [];
+  const match = data?.match ?? 'none';
 
   /* Der Titel wandert als lesbarer Slug in die URL; die ID bleibt
      maßgeblich (siehe lib/routing.js). */
@@ -76,9 +78,20 @@ export function GuidesScreen() {
           </StateBox>
         )}
 
+        {status === 'ready' && match === 'related' && results.length > 0 && (
+          <div className="guides-notice" role="status">
+            {`Genaues Modell '${currentDevice}' nicht gefunden – hier sind verwandte Modelle zur Orientierung:`}
+          </div>
+        )}
+
         {status === 'ready' &&
           results.map((guide) => (
-            <GuideCard key={guide.guideid} guide={guide} onOpen={() => openGuide(guide)} />
+            <GuideCard
+              key={guide.guideid}
+              guide={guide}
+              related={match === 'related'}
+              onOpen={() => openGuide(guide)}
+            />
           ))}
       </div>
     </div>
