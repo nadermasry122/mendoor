@@ -66,12 +66,17 @@ test.describe('Klick-Audit: Startseite', () => {
     await expect(page.locator('.product-card h2')).toHaveText(DEVICE);
   });
 
-  test('Bottom-Nav: Start und Profil', async ({ page }) => {
+  test('Bottom-Nav: Hilfe, Start und Profil', async ({ page }) => {
     await gotoResult(page);
+
+    await page.locator('.nav-btn', { hasText: 'Hilfe' }).click();
+    expect(path(page)).toBe('/hilfe');
+    await expect(page.locator('.help-screen')).toBeVisible();
+    await expect(page.locator('.help-faq__item')).toHaveCount(10);
 
     await page.locator('.nav-btn', { hasText: 'Profil' }).click();
     await expect(page.locator('.toast[data-show="true"]')).toHaveText('Profil – coming soon');
-    expect(path(page)).toBe(RESULT);
+    expect(path(page)).toBe('/hilfe');
 
     await page.locator('.nav-btn', { hasText: 'Start' }).click();
     expect(path(page)).toBe('/');
@@ -335,6 +340,7 @@ test.describe('Deep-Link-Matrix', () => {
     [`${RESULT}/details`, '.device-details-screen'],
     [`${RESULT}/materialien`, '.device-details-screen'],
     ['/inspiration/dashcam', '.insp-detail-screen'],
+    ['/hilfe', '.help-screen'],
     ['/gibtsnicht', '.hero'],
     ['/device', '.hero'],
   ];

@@ -13,6 +13,7 @@
      /device/iphone-14-pro/details                  Gerätedetails (Daten + Materialien)
      /device/iphone-14-pro/materialien              Gerätedetails, Sprung zu den Materialien
      /inspiration/dashcam                           Reuse-Idee
+     /hilfe                                         Hilfe & FAQ
 
    Zwei Regeln machen das stabil:
    1. Autoritativ ist immer die ID (Geräte-Slug bzw. iFixit-Guide-ID).
@@ -164,6 +165,8 @@ export function pathFor(screen, params = {}) {
       return `/device/${deviceSlug}/materialien`;
     case 'inspirationDetail':
       return `/inspiration/${encodeURIComponent(params.inspirationId ?? '')}`;
+    case 'help':
+      return '/hilfe';
     case 'home':
     default:
       return '/';
@@ -185,6 +188,7 @@ export function parsePath(pathname = '/') {
   if (!first) return { screen: 'home', params: {} };
 
   if (first === 'scanner' && !second) return { screen: 'scanner', params: {} };
+  if (first === 'hilfe' && !second) return { screen: 'help', params: {} };
 
   if (first === 'inspiration' && second) {
     return { screen: 'inspirationDetail', params: { inspirationId: second } };

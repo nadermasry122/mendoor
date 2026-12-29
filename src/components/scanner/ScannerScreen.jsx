@@ -98,7 +98,7 @@ export function ScannerScreen() {
             <span className="c-br" />
             <span className="c-bl" />
           </div>
-          <p className="cam-hint">Gerät in den Rahmen halten</p>
+          <p className="cam-hint">Typenschild in den Rahmen halten</p>
         </div>
 
         {error && (

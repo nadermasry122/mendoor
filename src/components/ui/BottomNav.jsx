@@ -16,6 +16,13 @@ export function BottomNav({ active, onNavigate, onScan }) {
         <Icon name="scan" size={24} weight="bold" />
       </button>
       <button
+        className={`nav-btn ${active === 'help' ? 'active' : ''}`}
+        onClick={() => onNavigate('help')}
+      >
+        <Icon name="help" />
+        <span>Hilfe</span>
+      </button>
+      <button
         className={`nav-btn ${active === 'profile' ? 'active' : ''}`}
         onClick={() => onNavigate('profile')}
       >

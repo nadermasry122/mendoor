@@ -160,6 +160,7 @@ test('URL-Routing: Slugs, Pfade und Rückweg', async () => {
   // Pfade
   assert.equal(pathFor('home'), '/');
   assert.equal(pathFor('scanner'), '/scanner');
+  assert.equal(pathFor('help'), '/hilfe');
   assert.equal(pathFor('result', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro');
   assert.equal(pathFor('result', { device: 'iPhone 14 Pro' }), '/device/iphone-14-pro');
   assert.equal(pathFor('guides', { deviceSlug: 'iphone-14-pro' }), '/device/iphone-14-pro/repairguides');
@@ -188,6 +189,7 @@ test('URL-Routing: Slugs, Pfade und Rückweg', async () => {
   // Weitere Routen
   assert.deepEqual(parsePath('/'), { screen: 'home', params: {} });
   assert.deepEqual(parsePath('/scanner'), { screen: 'scanner', params: {} });
+  assert.deepEqual(parsePath('/hilfe'), { screen: 'help', params: {} });
   assert.deepEqual(parsePath('/device/iphone-14-pro'), {
     screen: 'result', params: { deviceSlug: 'iphone-14-pro' },
   });

@@ -17,11 +17,14 @@ export function AppSidebar() {
       ? 'scan'
       : screen === 'profile'
         ? 'profile'
-        : 'home';
+        : screen === 'help'
+          ? 'help'
+          : 'home';
 
   const go = (target) => {
     if (target === 'home') navigate('home');
     else if (target === 'scan') navigate('scanner');
+    else if (target === 'help') navigate('help');
     else showToast('Profil – coming soon');
   };
 
@@ -55,6 +58,14 @@ export function AppSidebar() {
         >
           <Icon name="scan" size={20} />
           <span>Scannen</span>
+        </button>
+        <button
+          className={`sidebar-nav__item ${active === 'help' ? 'active' : ''}`}
+          onClick={() => go('help')}
+          aria-current={active === 'help' ? 'page' : undefined}
+        >
+          <Icon name="help" size={20} />
+          <span>Hilfe</span>
         </button>
         <button
           className={`sidebar-nav__item ${active === 'profile' ? 'active' : ''}`}

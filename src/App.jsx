@@ -10,6 +10,7 @@ import { GuideDetailScreen } from './components/guides/GuideDetailScreen.jsx';
 import { InspirationDetailScreen } from './components/inspiration/InspirationDetailScreen.jsx';
 import { DisposalScreen } from './components/disposal/DisposalScreen.jsx';
 import { DeviceDetailsScreen } from './components/result/DeviceDetailsScreen.jsx';
+import { HelpScreen } from './components/help/HelpScreen.jsx';
 
 /*
  * App-Shell: Auf Mobil/Tablet übernimmt die Bottom-Nav die Navigation, ab
@@ -43,6 +44,7 @@ export function App() {
           {screen === 'disposal' && <DisposalScreen />}
           {screen === 'details' && <DeviceDetailsScreen focus="specs" />}
           {screen === 'materials' && <DeviceDetailsScreen focus="materials" />}
+          {screen === 'help' && <HelpScreen />}
         </FeatureBoundary>
 
         <Toast message={toast} />

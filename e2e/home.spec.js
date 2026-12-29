@@ -47,6 +47,21 @@ test.describe('Startseite', () => {
     }
   });
 
+  test('Hilfe über „?“ im Header und Eintrag in der Bottom-Nav', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.home-tip')).toContainText('Typenschild');
+
+    await page.locator('.home-topbar__help').click();
+    await expect(page.locator('.help-screen')).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/hilfe');
+
+    await page.locator('.screen-header .back-btn').click();
+    await expect(page.locator('.hero')).toBeVisible();
+
+    await page.locator('.nav-btn', { hasText: 'Hilfe' }).click();
+    await expect(page.locator('.help-screen')).toBeVisible();
+  });
+
   test('Bottom-Navigation: Profil-Hinweis und Start', async ({ page }) => {
     await page.goto('/');
     await page.locator('.nav-btn', { hasText: 'Profil' }).click();

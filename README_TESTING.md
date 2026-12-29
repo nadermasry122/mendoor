@@ -56,6 +56,7 @@ merken, kopieren und teilen:
 | `/device/iphone-14-pro/details` | Gerätedetails (Daten & Materialien) |
 | `/device/iphone-14-pro/materialien` | Gerätedetails, Sprung zur Materialzusammensetzung |
 | `/inspiration/dashcam` | Reuse-Idee |
+| `/hilfe` | Hilfe & FAQ |
 
 Maßgeblich ist immer die ID; der Text-Slug dahinter ist kosmetisch und wird
 beim Laden an den echten Titel angeglichen. Alte Hash-Links (`#/guide/111`)

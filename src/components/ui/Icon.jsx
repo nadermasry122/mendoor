@@ -42,6 +42,9 @@ import { Clock } from '@phosphor-icons/react/dist/csr/Clock';
 import { Bug } from '@phosphor-icons/react/dist/csr/Bug';
 import { Keyboard } from '@phosphor-icons/react/dist/csr/Keyboard';
 import { Sparkle } from '@phosphor-icons/react/dist/csr/Sparkle';
+import { QuestionMark } from '@phosphor-icons/react/dist/csr/QuestionMark';
+import { Lock } from '@phosphor-icons/react/dist/csr/Lock';
+import { X } from '@phosphor-icons/react/dist/csr/X';
 
 /*
  * Zentrale Icon-Fassade (ADR C10): semantischer Name → Phosphor-Komponente.
@@ -74,6 +77,9 @@ const ICONS = {
   external: ArrowSquareOut,
   chevronRight: CaretRight,
   info: Info,
+  help: QuestionMark,
+  lock: Lock,
+  close: X,
   // Kategorien
   snowflake: Snowflake,
   monitor: Monitor,

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { BottomNav } from '../ui/BottomNav.jsx';
 import { BackButton } from '../ui/ScreenHeader.jsx';
+import { Icon } from '../ui/Icon.jsx';
 import { Disclosure } from '../ui/Disclosure.jsx';
 import { MenuItem } from '../ui/MenuItem.jsx';
 import { FeatureStatusDot } from '../ui/FeatureStatusDot.jsx';
@@ -24,6 +25,7 @@ export function ResultScreen() {
 
   const handleNav = (target) => {
     if (target === 'home') navigate('home');
+    else if (target === 'help') navigate('help');
     else showToast('Profil – coming soon');
   };
 
@@ -35,10 +37,18 @@ export function ResultScreen() {
     <div className="screen result-screen">
       <header className="result-header">
         <BackButton onClick={() => goBack('home')} />
-        <div>
+        <div className="result-header__text">
           <h1>mendooR</h1>
           <p>Aus alt mach neu – keine Wissenschaft</p>
         </div>
+        <button
+          className="icon-btn result-header__help"
+          onClick={() => navigate('help')}
+          aria-label="Hilfe öffnen"
+          title="Hilfe"
+        >
+          <Icon name="help" size={18} weight="bold" />
+        </button>
       </header>
 
       <div className="scroll">

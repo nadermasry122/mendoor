@@ -12,7 +12,7 @@ export function ScannerBox({ onClick }) {
         </span>
         <span className="scanner-box__text">
           <span className="scanner-box__title">Gerät scannen</span>
-          <span className="scanner-box__sub">Kamera auf das Gerät halten und auslösen</span>
+          <span className="scanner-box__sub">Typenschild des Gerätes in den Rahmen halten und auslösen</span>
         </span>
         <Icon name="chevronRight" size={18} weight="bold" className="scanner-box__chevron" />
       </button>
