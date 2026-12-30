@@ -158,7 +158,7 @@ export async function buildBundle(device, env, { rawText = '' } = {}) {
   };
 
   const [ifixitResult, archiveResult, webResult] = await Promise.allSettled([
-    searchIfixitGuides(device),
+    searchIfixitGuides(device, env),
     searchArchiveItems(query),
     searchWebItemsWithContent(query, env),
   ]);
@@ -167,7 +167,7 @@ export async function buildBundle(device, env, { rawText = '' } = {}) {
   if (ifixitResult.status === 'fulfilled') {
     const guides = ifixitResult.value.slice(0, LIMITS.ifixitGuides);
     const details = await Promise.allSettled(
-      guides.map((guide) => fetchIfixitGuideDetail(guide.guideid))
+      guides.map((guide) => fetchIfixitGuideDetail(guide.guideid, env))
     );
 
     details.forEach((result, index) => {

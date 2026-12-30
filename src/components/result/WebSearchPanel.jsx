@@ -1,4 +1,4 @@
-import { buildGoogleFallbackUrl, searchWeb } from '../../lib/api.js';
+import { useServices } from '../../context/ServicesContext.jsx';
 import { useAsyncData } from '../../hooks/useAsyncData.js';
 import { SkeletonCard } from '../ui/Skeleton.jsx';
 import { StateBox } from '../ui/StateBox.jsx';
@@ -11,8 +11,9 @@ import { FormattedText } from '../ui/FormattedText.jsx';
  * zurück (Link-out-Muster, ADR D8).
  */
 export function WebSearchPanel({ device, active }) {
-  const { status, data: items, reload } = useAsyncData(() => searchWeb(device), [device], active);
-  const fallbackUrl = buildGoogleFallbackUrl(device);
+  const { websearch } = useServices();
+  const { status, data: items, reload } = useAsyncData(() => websearch.search(device), [device], active);
+  const fallbackUrl = websearch.googleFallbackUrl(device);
 
   if (status === 'idle') return null;
 

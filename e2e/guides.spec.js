@@ -16,6 +16,9 @@ test.describe('Repairguides', () => {
     await expect(page.locator('.guide-card')).toHaveCount(2);
     await expect(page.locator('.guide-card').first()).toContainText('Dell Latitude 5420 Akku');
     await expect(page.locator('.screen-header')).toContainText('iFixit');
+    /* Exakter Modelltreffer: kein Fallback-Hinweis, keine „verwandt“-Kennzeichnung. */
+    await expect(page.locator('.guides-notice')).toHaveCount(0);
+    await expect(page.locator('.guide-card').first()).not.toContainText('Verwandtes Modell');
 
     await page.locator('.back-btn').click();
     await expect(page.locator('.result-header')).toBeVisible();
@@ -41,6 +44,33 @@ test.describe('Repairguides', () => {
     await expect(page.locator('.screen-header h1')).toHaveText('Repairguides');
   });
 
+  test('Fallback auf verwandte Modelle wird neutral und transparent gekennzeichnet', async ({ page }) => {
+    page.mock.relatedGuides = true;
+    await gotoResult(page, 'Volvo XC70');
+    await page.locator('button.menu-item', { hasText: 'Repairguides' }).click();
+    await expect(page.locator('.screen-header h1')).toHaveText('Repairguides');
+
+    const notice = page.locator('.guides-notice');
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveAttribute('role', 'status');
+    await expect(notice).toHaveText(
+      "Genaues Modell 'Volvo XC70' nicht gefunden – hier sind verwandte Modelle zur Orientierung:"
+    );
+
+    const cards = page.locator('.guide-card');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText('Verwandtes Modell');
+    await expect(cards.first()).toContainText('Volvo XC90');
+    await expect(cards.nth(1)).toContainText('Verwandtes Modell');
+
+    /* Kein Fehlerzustand, Ampel nicht rot. */
+    await expect(page.locator('.guides-screen .state-box')).toHaveCount(0);
+    await expect(page.locator('.screen-header [data-feature="guides"]')).not.toHaveAttribute(
+      'data-status',
+      'down'
+    );
+  });
+
   test('Fehlerzustand: Wiederholen lädt die Liste', async ({ page }) => {
     page.mock.failGuides = true;
     await openGuides(page);
@@ -56,6 +86,11 @@ test.describe('Repairguides', () => {
     await openGuides(page);
 
     await expect(page.locator('.state-box')).toContainText('Keine Anleitungen gefunden');
+    await expect(page.locator('.guides-notice')).toHaveCount(0);
+    await expect(page.locator('.screen-header [data-feature="guides"]')).not.toHaveAttribute(
+      'data-status',
+      'down'
+    );
     await page.getByRole('button', { name: 'Auf iFixit.com suchen' }).click();
     await expect.poll(async () => (await openedLinks(page)).length).toBe(1);
     expect((await openedLinks(page))[0]).toContain('ifixit.com/Suche');

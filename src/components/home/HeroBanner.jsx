@@ -20,7 +20,7 @@ export function HeroBanner() {
       <div className="hero__content">
         <h1>mendooR</h1>
         <p>Aus alt mach neu – keine Wissenschaft</p>
-        <span className="hero__lead">Gerät scannen · reparieren · weiternutzen</span>
+        <span className="hero__lead">Typenschild scannen · reparieren · weiternutzen</span>
       </div>
     </section>
   );

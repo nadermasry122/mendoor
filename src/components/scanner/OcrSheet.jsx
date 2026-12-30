@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '../ui/Sheet.jsx';
+import { useModelSuggestions } from '../../hooks/useModelSuggestions.js';
 
 /*
  * Bestätigungs-Sheet nach dem Scan.
@@ -10,13 +11,63 @@ import { Sheet } from '../ui/Sheet.jsx';
  * Vorschläge sind antippbar; das Ergebnisfeld bleibt manuell korrigierbar
  * (Recall-vor-Precision, ADR B5).
  */
-export function OcrSheet({ open, raw, candidates, manual = false, onCancel, onConfirm }) {
+export function OcrSheet({
+  open,
+  raw,
+  candidates,
+  manual = false,
+  onSuggest,
+  onCancel,
+  onConfirm,
+}) {
   const [value, setValue] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setValue(candidates?.[0] || '');
   }, [open, candidates]);
+
+  const query = value.trim().replace(/\s+/g, ' ');
+  const live = useModelSuggestions(open ? value : '', onSuggest);
+  const showLive = open && query.length >= 2 && live.query === query;
+
+  let liveContent = null;
+  if (showLive && live.status === 'ready') {
+    if (live.match === 'exact') {
+      liveContent = (
+        <p className="ocr-live__exact">{`Genaues Modell „${query}“ gefunden.`}</p>
+      );
+    } else {
+      liveContent = (
+        <>
+          <p className="ocr-live__missing">{`Genaues Modell „${query}“ nicht gefunden.`}</p>
+          {live.match === 'related' && live.suggestions.length > 0 && (
+            <>
+              <p className="ocr-live__related">Ähnliche Modelle gefunden:</p>
+              <div className="ocr-suggestions">
+                {live.suggestions.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="ocr-suggestion"
+                    onClick={() => setValue(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      );
+    }
+  } else if (showLive && live.status === 'error') {
+    liveContent = (
+      <p className="ocr-live__fallback">
+        Modellprüfung gerade nicht verfügbar – die Suche funktioniert trotzdem.
+      </p>
+    );
+  }
 
   const noiseRejected = raw === null;
   const hasText = !noiseRejected && typeof raw === 'string' && raw.replace(/\s/g, '').length > 3;
@@ -46,6 +97,10 @@ export function OcrSheet({ open, raw, candidates, manual = false, onCancel, onCo
     <Sheet open={open} label="Erkanntes Modell bestätigen">
       <h2>{title}</h2>
       <p className="sheet__sub">{sub}</p>
+
+      <div className="ocr-live" role="status" aria-live="polite">
+        {liveContent}
+      </div>
 
       {!manual && (
         <>

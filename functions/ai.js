@@ -12,6 +12,7 @@
      → Bundle + ausgewählte Chunks + Prompt, ohne KI-Aufruf
    ══════════════════════════════════════════════════════════════ */
 import { getBundle } from './bundle.js';
+import { normalizeFacts, withFacts } from './facts.js';
 import { json } from './http.js';
 import { redactIdentifiers } from './redact.js';
 import {
@@ -19,9 +20,12 @@ import {
   AI_REQUEST_OPTIONS,
   buildAskMessages,
   detectDeviceVariant,
+  detectHistoryLanguage,
+  detectQuestionLanguage,
   extractAnswer,
   normalizeDevice,
   normalizeHistory,
+  normalizeLanguage,
   normalizeQuestion,
   resolveAnswer,
   selectChunks,
@@ -60,6 +64,15 @@ async function checkRateLimit(request) {
     /* Ohne Cache lieber durchlassen als fälschlich blockieren. */
     return { ok: true, remaining: null, retryAfter: 0 };
   }
+}
+
+/* Browsersprache: Der Client schickt navigator.language; für direkte
+   API-Aufrufe dient Accept-Language als Fallback. */
+function requestLanguage(request, body) {
+  const explicit = normalizeLanguage(body && body.language);
+  if (explicit) return explicit;
+  const header = request.headers.get('accept-language') || '';
+  return normalizeLanguage(header.split(',')[0].split(';')[0]);
 }
 
 function bundleSummary(bundle, cached) {
@@ -152,6 +165,25 @@ export async function handleAi(request, env) {
 
   const question = normalizeQuestion(body && body.question);
   const history = normalizeHistory(body && body.history);
+  /* Reihenfolge: Sprache der aktuellen Frage > Sprache der letzten
+     eindeutigen Frage im Verlauf > Browsersprache/Accept-Language.
+     So bekommt ein deutsch tippender Nutzer mit englischem Browser
+     eine deutsche Antwort; kurze Rückfragen wie „und Gold?“ bleiben
+     in der einmal erkannten Gesprächssprache. */
+  const fallbackLanguage = requestLanguage(request, body);
+  const questionLanguage = detectQuestionLanguage(question);
+  const historyLanguage = questionLanguage ? '' : detectHistoryLanguage(history);
+  const language = questionLanguage || historyLanguage || fallbackLanguage || 'de';
+  const languageSource = questionLanguage
+    ? 'question'
+    : historyLanguage
+      ? 'history'
+      : fallbackLanguage
+        ? 'browser'
+        : 'default';
+  /* Werte, die die App bereits anzeigt (Materialbilanz, Rohstoffmengen).
+     Sie kommen als zusätzliche, zitierfähige Quelle in den Kontext. */
+  const facts = normalizeFacts(body && body.facts);
   /* Datenminimierung: Seriennummer/MAC/IMEI verlassen den Worker nicht. */
   const rawText = redactIdentifiers(body && body.rawText);
   const refresh = refreshParam || (body && body.refresh === true);
@@ -190,7 +222,11 @@ export async function handleAi(request, env) {
 
   const { bundle, cached } = bundleResult;
 
-  if (!bundle.chunks.length) {
+  /* App-Daten ergänzen: Sie gelten auch dann, wenn iFixit/Archiv/Web
+     nichts Passendes haben (z. B. reine Materialfrage). */
+  const augmented = withFacts(bundle, facts);
+
+  if (!augmented.chunks.length) {
     return json(
       {
         answer: null,
@@ -208,7 +244,7 @@ export async function handleAi(request, env) {
     );
   }
 
-  const chunks = selectChunks(bundle, question);
+  const chunks = selectChunks(augmented, question);
   if (chunks.length === 0) {
     return json(
       {
@@ -233,7 +269,9 @@ export async function handleAi(request, env) {
     question,
     history,
     chunks,
-    sources: bundle.sources,
+    sources: augmented.sources,
+    language,
+    languageSource,
   });
 
   if (debug) {
@@ -241,7 +279,10 @@ export async function handleAi(request, env) {
       {
         debug: true,
         model: AI_MODEL,
+        language,
+        languageSource,
         ...bundleSummary(bundle, cached),
+        facts,
         selectedChunks: chunks,
         messages,
       },
@@ -295,7 +336,7 @@ export async function handleAi(request, env) {
     });
   }
 
-  const resolved = resolveAnswer(raw, { bundle, chunks });
+  const resolved = resolveAnswer(raw, { bundle: augmented, chunks });
   const deviceHint = resolved.status === 'not_covered' ? null : detectDeviceVariant(device, bundle);
 
   return json(
@@ -303,13 +344,16 @@ export async function handleAi(request, env) {
       ...resolved,
       deviceHint,
       model: AI_MODEL,
+      language,
+      languageSource,
       query: bundle.query,
       cached,
       context: {
         chunks: chunks.length,
-        sources: bundle.sources.length,
+        sources: augmented.sources.length,
         images: bundle.images.length,
         steps: bundle.steps.length,
+        appFacts: Boolean(facts),
       },
       retrievedAt: new Date().toISOString(),
       usage: result && result.usage ? result.usage : null,

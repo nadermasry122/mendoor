@@ -6,9 +6,10 @@
    von der KI-Assistenz (/api/ai) genutzt, damit Retrieval, Filterung und
    Fehlerbehandlung an genau einer Stelle liegen.
 
-   Keine Secrets im Code: Tavily wird ausschließlich über das
-   Secrets-Store-Binding `env.TAVILY_API_KEY` gelesen.
+   Keine Secrets im Code: Tavily und iFixit werden ausschließlich
+   über ihre Env-Bindings (`TAVILY_API_KEY`, `IFIXIT_API_KEY`) gelesen.
    ══════════════════════════════════════════════════════════════ */
+import { ifixitHeaders, readSecret } from './secrets.js';
 
 export class SourceError extends Error {
   constructor(message, status = 502, detail = '') {
@@ -127,15 +128,16 @@ function isRelevantGuide(query, guide) {
   return tokens.every((token) => haystack.includes(token));
 }
 
-export async function searchIfixitGuides(device) {
+export async function searchIfixitGuides(device, env = {}) {
+  const headers = await ifixitHeaders(env);
   for (const query of buildQueryCascade(device)) {
     const url =
       `https://www.ifixit.com/api/2.0/search/${encodeURIComponent(query)}` +
-      `?doctypes=guide&limit=6`;
+      `?filter=guide&limit=6`;
 
     let resp;
     try {
-      resp = await fetch(url, { headers: { Accept: 'application/json' } });
+      resp = await fetch(url, { headers });
     } catch (err) {
       throw new SourceError('iFixit unreachable', 502, err.message);
     }
@@ -390,7 +392,7 @@ async function runTavilySearch(query, env, { depth = 'basic', rawContent = false
 
   let apiKey;
   try {
-    apiKey = await env.TAVILY_API_KEY.get();
+    apiKey = await readSecret(env.TAVILY_API_KEY);
   } catch (err) {
     throw new SourceError('Tavily API key not configured', 500, err.message);
   }
@@ -558,9 +560,10 @@ export function normalizeIfixitGuide(guide) {
   };
 }
 
-export async function fetchIfixitGuideDetail(guideid) {
+export async function fetchIfixitGuideDetail(guideid, env = {}) {
   const id = String(guideid || '').trim();
   if (!id) return null;
+  const headers = await ifixitHeaders(env);
   let lastError = null;
 
   /* Erst deutsche Fassung, dann Ausgangssprache (dieselbe Kaskade
@@ -568,7 +571,7 @@ export async function fetchIfixitGuideDetail(guideid) {
   for (const suffix of ['?langid=de', '?useSourceLang=1', '']) {
     try {
       const resp = await fetch(`${IFIXIT_API_BASE}/guides/${encodeURIComponent(id)}${suffix}`, {
-        headers: { Accept: 'application/json' },
+        headers,
       });
       if (!resp.ok) {
         lastError = new SourceError(`iFixit guide ${resp.status}`, resp.status >= 500 ? 502 : resp.status);
