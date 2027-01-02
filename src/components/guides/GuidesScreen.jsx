@@ -17,6 +17,7 @@ export function GuidesScreen() {
   );
   const results = data?.results ?? [];
   const match = data?.match ?? 'none';
+  const resolvedLabel = data?.resolvedLabel || data?.canonical || null;
 
   /* Der Titel wandert als lesbarer Slug in die URL; die ID bleibt
      maßgeblich (siehe lib/routing.js). */
@@ -76,6 +77,12 @@ export function GuidesScreen() {
             Für „{currentDevice}“ gibt es bei iFixit noch keine Reparaturanleitung. Versuche es mit
             einem anderen Gerät.
           </StateBox>
+        )}
+
+        {status === 'ready' && resolvedLabel && results.length > 0 && (
+          <div className="guides-resolved" role="status">
+            {`Erkannt als ${resolvedLabel} (Modell „${currentDevice}“).`}
+          </div>
         )}
 
         {status === 'ready' && match === 'related' && results.length > 0 && (

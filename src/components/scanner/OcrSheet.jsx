@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '../ui/Sheet.jsx';
 import { useModelSuggestions } from '../../hooks/useModelSuggestions.js';
+import { resolveModelFamily } from '../../lib/modelResolver.js';
 
 /*
  * Bestätigungs-Sheet nach dem Scan.
@@ -30,9 +31,14 @@ export function OcrSheet({
   const query = value.trim().replace(/\s+/g, ' ');
   const live = useModelSuggestions(open ? value : '', onSuggest);
   const showLive = open && query.length >= 2 && live.query === query;
+  const family = showLive ? resolveModelFamily(query) : null;
 
   let liveContent = null;
-  if (showLive && live.status === 'ready') {
+  if (showLive && family) {
+    liveContent = (
+      <p className="ocr-live__exact">{`Erkannt als ${family.label}.`}</p>
+    );
+  } else if (showLive && live.status === 'ready') {
     if (live.match === 'exact') {
       liveContent = (
         <p className="ocr-live__exact">{`Genaues Modell „${query}“ gefunden.`}</p>

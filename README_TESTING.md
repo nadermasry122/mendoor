@@ -336,6 +336,28 @@ npx wrangler secrets-store secret create 474f30c9972f4137a00753d09323ea56 \
 Lokal funktioniert der Worker ohne Schlüssel weiter (anonyme Aufrufe bis zur
 Schlüsselpflicht); danach liefert iFixit ohne gültigen Schlüssel `401`.
 
+### Modellcode-Auflösung
+
+Reine Herstellercodes wie `CUH-ZCT1E` oder `CFI-ZCT1W` werden im
+Hintergrund auf einen kanonischen Gerätenamen aufgelöst, damit die
+Anleitungssuche und die Live-Vorschläge auch ohne Markennamen passende
+Treffer liefern.
+
+| Ebene | Datei | Aufgabe |
+| --- | --- | --- |
+| Familienregeln | `src/lib/modelResolver.js` | erkennt Modellcodes und löst bekannte Familien auf |
+| Dynamik | `src/core/services/IfixitService.js` | fragt iFixit `/suggest` ab und sucht mit dem kanonischen Titel |
+| UI | `OcrSheet`, `GuidesScreen` | zeigt „Erkannt als …“ transparent an |
+
+Beispiele:
+
+- `CUH-ZCT1E` → **DualShock 4 (PS4-Controller)**
+- `CFI-ZCT1W` → **DualSense (PS5-Controller)**
+
+Die direkte Suche mit dem eingegebenen Code bleibt als Fallback erhalten.
+Fehlt ein Treffer bei iFixit komplett, greifen die Familienregeln; für
+weitere Familien genügt ein Eintrag in `MODEL_FAMILIES`.
+
 ### Stand der Worker
 
 | Worker | Zweck | Stand |

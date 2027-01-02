@@ -71,6 +71,22 @@ test.describe('Repairguides', () => {
     );
   });
 
+  test('Modellcode wird auf kanonischen Gerätenamen aufgelöst', async ({ page }) => {
+    await gotoResult(page, 'CFI-ZCT1W');
+    await page.locator('button.menu-item', { hasText: 'Repairguides' }).click();
+    await expect(page.locator('.screen-header h1')).toHaveText('Repairguides');
+
+    const resolved = page.locator('.guides-resolved');
+    await expect(resolved).toBeVisible();
+    await expect(resolved).toHaveAttribute('role', 'status');
+    await expect(resolved).toHaveText(
+      'Erkannt als DualSense (PS5-Controller) (Modell „CFI-ZCT1W“).'
+    );
+    await expect(page.locator('.guide-card')).toHaveCount(1);
+    await expect(page.locator('.guide-card')).toContainText('DualSense Battery Replacement');
+    await expect(page.locator('.guides-notice')).toHaveCount(0);
+  });
+
   test('Fehlerzustand: Wiederholen lädt die Liste', async ({ page }) => {
     page.mock.failGuides = true;
     await openGuides(page);

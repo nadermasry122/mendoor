@@ -68,6 +68,18 @@ test.describe('Scanner', () => {
     await expect(page.locator('.ocr-live__exact')).toContainText('Volvo XC90 2018');
   });
 
+  test('manuelle Eingabe: Modellcode einer bekannten Familie wird aufgelöst', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.scanner-box').click();
+    await page.locator('.cam-manual').click();
+
+    await page.locator('.ocr-input').fill('CFI-ZCT1W');
+    await expect(page.locator('.ocr-live__exact')).toHaveText(
+      'Erkannt als DualSense (PS5-Controller).'
+    );
+    await expect(page.locator('.ocr-live__missing')).toHaveCount(0);
+  });
+
   test('manuelle Eingabe: Vorschlagsfehler blockiert die Suche nicht', async ({ page }) => {
     page.mock.failSuggest = true;
     await page.goto('/');

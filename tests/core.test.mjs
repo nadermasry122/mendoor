@@ -20,6 +20,11 @@ import {
   classifyGuideMatches,
   classifyModelSuggestions,
 } from '../src/lib/search.js';
+import {
+  looksLikeModelCode,
+  resolveModelFamily,
+  canonicalFromSuggestion,
+} from '../src/lib/modelResolver.js';
 
 /* ── Testfenster: echtes History-/Popstate-Verhalten ohne Browser ── */
 class FakeWindow {
@@ -673,6 +678,113 @@ test('IfixitService: Live-Vorschläge über /suggest ohne Statusflackern', async
 
   await assert.rejects(service.suggestModels('offline'), FeatureError);
   assert.equal(status.get('guides').status, FeatureState.UNKNOWN, 'Fehler bleibt im Fallback der UI');
+});
+
+test('ModelResolver: erkennt Modellcodes und löst bekannte Familien auf', () => {
+  assert.equal(looksLikeModelCode('CUH-ZCT1E'), true);
+  assert.equal(looksLikeModelCode('CUH ZCT1E'), true);
+  assert.equal(looksLikeModelCode('CFI-ZCT1W'), true);
+  assert.equal(looksLikeModelCode('A2890'), true);
+  assert.equal(looksLikeModelCode('Dell Latitude 5420'), false);
+  assert.equal(looksLikeModelCode('Volvo XC70'), false);
+  assert.equal(looksLikeModelCode(''), false);
+
+  assert.deepEqual(resolveModelFamily('CUH-ZCT1E'), {
+    canonical: 'DualShock 4',
+    label: 'DualShock 4 (PS4-Controller)',
+    source: 'family',
+  });
+  assert.deepEqual(resolveModelFamily('CUH ZCT1E'), {
+    canonical: 'DualShock 4',
+    label: 'DualShock 4 (PS4-Controller)',
+    source: 'family',
+  });
+  assert.deepEqual(resolveModelFamily('CFI-ZCT1W'), {
+    canonical: 'DualSense',
+    label: 'DualSense (PS5-Controller)',
+    source: 'family',
+  });
+  assert.equal(resolveModelFamily('Dell Latitude 5420'), null);
+
+  assert.equal(
+    canonicalFromSuggestion({ title: 'DualShock_4', display_title: 'DualShock 4 CUH-ZCT1' }),
+    'DualShock 4'
+  );
+  assert.equal(canonicalFromSuggestion({ title: 'CUH-ZCT1E' }), null);
+});
+
+test('IfixitService: Modellcodes werden dynamisch und per Familie aufgelöst', async () => {
+  const dualShockGuide = {
+    dataType: 'guide',
+    guideid: 501,
+    title: 'DualShock 4 Battery Replacement',
+    subject: 'Battery',
+    category: 'DualShock 4',
+  };
+  const dualSenseGuide = {
+    dataType: 'guide',
+    guideid: 502,
+    title: 'DualSense Battery Replacement',
+    subject: 'Battery',
+    category: 'DualSense',
+  };
+
+  const makeCodeService = (suggestResults, searchMap) => {
+    const status = new FeatureStatusStore([{ id: 'guides', label: 'iFixit' }]);
+    const calls = [];
+    const http = {
+      getJson: async (url) => {
+        calls.push(url);
+        if (url.includes('/suggest/')) {
+          const query = decodeURIComponent(url.match(/\/suggest\/([^?]+)/)[1]);
+          return {
+            results: typeof suggestResults === 'function' ? suggestResults(query) : suggestResults,
+          };
+        }
+        const query = decodeURIComponent(url.match(/\/search\/([^?]+)/)[1]);
+        return { results: searchMap(query) || [] };
+      },
+    };
+    return { service: new IfixitService({ status, http }), status, calls };
+  };
+
+  // CUH-ZCT1E: direkte Suche liefert nur verwandte Treffer, `/suggest`
+  // liefert den kanonischen Wiki-Titel „DualShock 4“.
+  const cuh = makeCodeService(
+    [{ dataType: 'wiki', title: 'DualShock_4', display_title: 'DualShock 4 CUH-ZCT1' }],
+    (query) => (query === 'DualShock 4' ? [dualShockGuide] : [{
+      ...dualShockGuide,
+      title: 'DualShock 4 (CUH-ZCT1U) Battery Replacement',
+      category: 'DualShock 4',
+    }])
+  );
+  const cuhResult = await cuh.service.searchForDevice('CUH-ZCT1E');
+  assert.equal(cuhResult.match, 'exact');
+  assert.equal(cuhResult.canonical, 'DualShock 4');
+  assert.equal(cuhResult.resolvedBy, 'ifixit');
+  assert.equal(cuhResult.resolvedLabel, 'DualShock 4 (PS4-Controller)');
+  assert.deepEqual(cuh.calls, [
+    '/api/ifixit/search/CUH-ZCT1E?filter=guide&limit=15',
+    '/api/ifixit/suggest/CUH-ZCT1E?doctypes=device&langid=de&fallbackToDefaultLanguage=true',
+    '/api/ifixit/search/DualShock%204?filter=guide&limit=15',
+  ]);
+
+  // CFI-ZCT1W: iFixit kennt den Code nicht; Familienregel → DualSense.
+  const cfi = makeCodeService([], (query) => (query === 'DualSense' ? [dualSenseGuide] : []));
+  const cfiResult = await cfi.service.searchForDevice('CFI-ZCT1W');
+  assert.equal(cfiResult.match, 'exact');
+  assert.equal(cfiResult.canonical, 'DualSense');
+  assert.equal(cfiResult.resolvedBy, 'family');
+  assert.equal(cfiResult.resolvedLabel, 'DualSense (PS5-Controller)');
+  assert.deepEqual(cfi.calls, [
+    '/api/ifixit/search/CFI-ZCT1W?filter=guide&limit=15',
+    '/api/ifixit/suggest/CFI-ZCT1W?doctypes=device&langid=de&fallbackToDefaultLanguage=true',
+    '/api/ifixit/search/DualSense?filter=guide&limit=15',
+  ]);
+
+  // Live-Vorschläge nutzen bei leerer iFixit-Antwort dieselbe Familienregel.
+  const suggestions = makeCodeService([], () => []);
+  assert.deepEqual(await suggestions.service.suggestModels('CFI-ZCT1W'), ['DualSense']);
 });
 
 test('IfixitService: Worker-Proxy zuerst, direkter Fallback nur bei fehlendem Proxy', async () => {

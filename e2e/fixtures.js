@@ -61,6 +61,23 @@ export function guideSearchResults() {
   };
 }
 
+export function codeGuideSearchResults(category) {
+  return {
+    results: [
+      {
+        dataType: 'guide',
+        guideid: 311,
+        title: `${category} Battery Replacement`,
+        subject: 'Battery',
+        category,
+        difficulty: 'Moderate',
+        type: 'replacement',
+        image: { standard: 'https://img.example/guide-code.jpg' },
+      },
+    ],
+  };
+}
+
 export function relatedGuideSearchResults() {
   return {
     results: [
@@ -92,6 +109,22 @@ export function relatedGuideSearchResults() {
 export function suggestPayload(query) {
   const clean = String(query || '').trim();
   const lower = clean.toLowerCase();
+  if (lower.includes('cuh')) {
+    return {
+      query: clean,
+      results: [
+        {
+          dataType: 'wiki',
+          wikiid: 950,
+          namespace: 'CATEGORY',
+          langid: 'de',
+          title: 'DualShock_4',
+          display_title: 'DualShock 4 CUH-ZCT1',
+        },
+      ],
+    };
+  }
+  if (lower.includes('cfi')) return { query: clean, results: [] };
   let names = [];
   if (lower.includes('volvo')) names = ['Volvo XC90 2018', '2002 - 2014 Volvo XC90'];
   else if (lower.includes('iphone')) names = ['iPhone 14 Pro', 'iPhone 14 Pro Max'];
@@ -484,6 +517,27 @@ export const test = base.extend({
           return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
         }
         const query = decodeURIComponent(path.slice('/search/'.length));
+        if (query === 'CFI-ZCT1W' || query === 'CUH-ZCT1E') {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ results: [] }),
+          });
+        }
+        if (/^DualSense/i.test(query)) {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(codeGuideSearchResults('DualSense')),
+          });
+        }
+        if (/^DualShock 4/i.test(query)) {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(codeGuideSearchResults('DualShock 4')),
+          });
+        }
         if (mock.relatedGuides) {
           const payload = query === 'Volvo XC70' ? { results: [] } : relatedGuideSearchResults();
           return route.fulfill({
@@ -537,6 +591,27 @@ export const test = base.extend({
       }
       const url = route.request().url();
       const query = decodeURIComponent(url.split('/search/')[1].split('?')[0]);
+      if (query === 'CFI-ZCT1W' || query === 'CUH-ZCT1E') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ results: [] }),
+        });
+      }
+      if (/^DualSense/i.test(query)) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(codeGuideSearchResults('DualSense')),
+        });
+      }
+      if (/^DualShock 4/i.test(query)) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(codeGuideSearchResults('DualShock 4')),
+        });
+      }
       if (mock.relatedGuides) {
         /* Erste Kaskadenstufe (XC70) leer, breiterer Schritt liefert XC90. */
         const payload = query === 'Volvo XC70' ? { results: [] } : relatedGuideSearchResults();
