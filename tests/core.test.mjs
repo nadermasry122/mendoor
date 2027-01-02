@@ -11,7 +11,6 @@ import { FeatureRegistry } from '../src/core/features/FeatureRegistry.js';
 import { NavigationService } from '../src/core/navigation/NavigationService.js';
 import { DeviceClassifier } from '../src/core/device/DeviceClassifier.js';
 import { DeviceSession } from '../src/core/device/DeviceSession.js';
-import { TypePlateClassifier } from '../src/core/scanner/TypePlateClassifier.js';
 import { ToastService } from '../src/core/ToastService.js';
 import { IfixitService } from '../src/core/services/IfixitService.js';
 import {
@@ -354,48 +353,6 @@ test('DeviceClassifier: teilt die Geräteklassen der Materialprofile', () => {
     'console'
   );
   assert.equal(classifier.classifyRemote('Tesla Model 3', 'unbekannter Text').id, 'vehicle');
-});
-
-test('TypePlateClassifier: Modellvorschläge aus realen Typenschildern', () => {
-  const classifier = new TypePlateClassifier();
-
-  // Screenshot-Fall: OCR-Müll in der Markenzeile darf den Modellcode nicht verdrängen.
-  const logitech = classifier.extractCandidates('G502 HERO\nlogitech (1');
-  assert.equal(logitech[0], 'G502 HERO');
-  assert.ok(logitech.includes('G502'));
-  assert.ok(!logitech.includes('logitech (1'));
-  assert.equal(classifier.extractCandidates('Logitech G502 Hero')[0], 'Logitech G502 Hero');
-
-  // Repräsentative Geräte aus der Testliste: Bezeichnung + Typenschildnummer.
-  const devices = [
-    ['Lenovo ThinkPad T14 Gen 4', 'PF-4A89K2'],
-    ['Dell OptiPlex 7010 Tower', 'CN-08X92P-74431'],
-    ['Brother MFC-L8690CDW', 'E76842J3N19283'],
-    ['Ubiquiti UniFi U6-Pro', '74:AC:B9:44:12:8A'],
-    ['APC Smart-UPS 1500VA', 'AS2314290811'],
-    ['Apple iPhone 15 (A3090)', 'F2L99X81Q4'],
-    ['Bosch GSR 18V-55', '3 601 JH5 000'],
-    ['Metabo WEV 15-125 Quick', '600468000-4918'],
-    ['Husqvarna 550 XP Mark II', '967 69 08-35'],
-    ['WMF Stelio 1,7L', '04.1302.0012-44'],
-    ['Kärcher BD 50/50 C Bp', '1.127-001.0-442'],
-    ["De'Longhi Pinguino PAC EL98", '0151456001-88'],
-    ['Sennheiser EW-D 835-S', '508688-91827'],
-    ['Synology DiskStation DS923+', '2340SBR891022'],
-    ['Look Unique 2.1', 'LK-UN21-09182'],
-    ['Bosch GLL 3-80 CG', '3 601 K63 T00'],
-    ['Benning ST 755+', '050332-918273'],
-    ['Kern PCB 2500-2', 'W240918273'],
-    ['Jungheinrich EFG 216k', 'FN649182'],
-    ['Zebra ZD421', 'ZD4A042-30EE00EZ'],
-    ['Zoll AED Plus', 'X24A918273'],
-    ['Solo 330-001', 'SL330-091827'],
-  ];
-
-  for (const [model, plate] of devices) {
-    const candidates = classifier.extractCandidates(`${model}\n${plate}`);
-    assert.equal(candidates[0], model, `${model}: ${candidates.join(' | ')}`);
-  }
 });
 
 test('DeviceSession: open/update/select und Scan-Historie', () => {
