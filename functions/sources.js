@@ -28,15 +28,38 @@ export function isModelCodeToken(token) {
 }
 
 export function bestSearchTerm(deviceName) {
-  const clean = String(deviceName || '').trim().replace(/\s+/g, ' ');
-  const tokens = clean.split(' ').filter(Boolean);
-  if (tokens.length <= 1) return clean;
+  let clean = String(deviceName || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
 
-  const kept = tokens.filter((t) => !isModelCodeToken(t));
-  /* Nur noch ein Wort übrig (meist die Marke): Der Code ist dann der
-     einzige gerätespezifische Bestandteil und bleibt erhalten. */
-  if (kept.length <= 1) return clean;
-  return kept.slice(0, 4).join(' ');
+  /* Parität zur Client-Logik: „Name – Code“ abtrennen, wenn der rechte
+     Teil wie eine kompakte Modellnummer aussieht. */
+  const separators = clean.split(/\s+[–—-]\s+/);
+  if (separators.length > 1) {
+    const tail = separators[separators.length - 1].trim();
+    const tailTokens = tail.split(' ');
+    const tailLooksLikeCode =
+      tailTokens.length <= 2 &&
+      tailTokens.every((t) => /^[A-Za-z0-9][A-Za-z0-9\-\/._]*$/.test(t)) &&
+      (/^[A-Z]{3,20}$/.test(tail) || /[0-9]/.test(tail)) &&
+      (/^[A-Z0-9\-\/.\s]+$/.test(tail) || tail.length <= 12);
+    if (tailLooksLikeCode) {
+      const head = separators.slice(0, -1).join(' - ').trim();
+      if (head) clean = head;
+    }
+  }
+
+  const tokens = clean.split(' ').filter(Boolean);
+  if (tokens.length >= 3) {
+    const last = tokens[tokens.length - 1];
+    const isStandaloneCode =
+      last.length >= 4 &&
+      /^[A-Z0-9][A-Z0-9\-\/._]*$/.test(last) &&
+      /[A-Z]/.test(last) &&
+      /[0-9]/.test(last);
+    if (isStandaloneCode) tokens.pop();
+  }
+
+  return tokens.join(' ');
 }
 
 export function buildQueryCascade(device) {

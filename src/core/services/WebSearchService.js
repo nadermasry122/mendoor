@@ -1,5 +1,6 @@
 import { RemoteService } from './BaseService.js';
 import { bestSearchTerm } from '../../lib/search.js';
+import { resolveModelFamily } from '../../lib/modelResolver.js';
 
 const WEBSEARCH_ENDPOINT = '/api/websearch';
 
@@ -13,8 +14,14 @@ export class WebSearchService extends RemoteService {
     super({ id: 'websearch', label: 'Web-Suche', ...deps });
   }
 
-  search(device) {
+  #searchTerm(device) {
     const term = bestSearchTerm(device);
+    const family = resolveModelFamily(term) || resolveModelFamily(device);
+    return family ? family.canonical : term;
+  }
+
+  search(device) {
+    const term = this.#searchTerm(device);
     return this.run('Websuche', async () => {
       const data = await this.http.getJson(`${WEBSEARCH_ENDPOINT}?q=${encodeURIComponent(term)}`);
       return data && Array.isArray(data.items) ? data.items : [];
@@ -22,7 +29,7 @@ export class WebSearchService extends RemoteService {
   }
 
   googleFallbackUrl(device) {
-    const term = bestSearchTerm(device);
+    const term = this.#searchTerm(device);
     return `https://www.google.com/search?q=${encodeURIComponent(`${term} Reparatur Bedienungsanleitung`)}`;
   }
 }

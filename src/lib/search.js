@@ -12,22 +12,53 @@ export function isModelCodeToken(token) {
 
 /*
  * bestSearchTerm — baut EINEN guten ausgehenden Suchbegriff aus einem
- * Gerätenamen. Nur intern anmutende Codes werden verworfen; kurze
- * Alphanumerik („A11“), Zahlen und Wörter bleiben erhalten.
+ * Gerätenamen. Modellnummern und Trennzeichen-Zusätze werden entfernt,
+ * menschenlesbare Produktnamen bleiben vollständig erhalten.
  *
- * Bleibt neben dem Code nur noch ein einziges Wort übrig („Sony
- * WH-1000XM4“ → „Sony“), wird der Code behalten: Die Marke allein ist
- * für die Websuche zu unspezifisch und liefert sonst fremde Geräte.
+ * Typische Eingaben:
+ *   "iPhone 15 Pro Max – A2849"     → "iPhone 15 Pro Max"
+ *   "Sony WH-1000XM5 – YY2954"      → "Sony WH-1000XM5"
+ *   "MacBook Air 15\" (M2, 2023)"   → unverändert (alle Wörter)
+ *   "Samsung Galaxy Watch6"          → unverändert (Watch6 ist Produktname)
+ *   "iPhone 15 Pro Max A2849"        → "iPhone 15 Pro Max"
  */
 export function bestSearchTerm(deviceName) {
-  const clean = deviceName.trim().replace(/\s+/g, ' ');
+  let clean = String(deviceName || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+
+  /* Zusatz „Name – Code“ / „Name - Code“ / „Name — Code“ abtrennen,
+     wenn der rechte Teil wie eine kompakte Modellnummer aussieht. */
+  const separators = clean.split(/\s+[–—-]\s+/);
+  if (separators.length > 1) {
+    const tail = separators[separators.length - 1].trim();
+    const tailTokens = tail.split(' ');
+    const tailLooksLikeCode =
+      tailTokens.length <= 2 &&
+      tailTokens.every((t) => /^[A-Za-z0-9][A-Za-z0-9\-\/._]*$/.test(t)) &&
+      (/^[A-Z]{3,20}$/.test(tail) || /[0-9]/.test(tail)) &&
+      (/^[A-Z0-9\-\/.\s]+$/.test(tail) || tail.length <= 12);
+    if (tailLooksLikeCode) {
+      const head = separators.slice(0, -1).join(' - ').trim();
+      if (head) clean = head;
+    }
+  }
+
+  /* Angehängte, alleinstehende Modellnummer am Ende entfernen
+     (z. B. „iPhone 15 Pro Max A2849“ oder „Dyson V15 Detect SV22“).
+     Nur wenn genügend menschenlesbare Wörter davor bleiben und der
+     letzte Token kein gemischtes Produktwort wie „Watch6“ ist. */
   const tokens = clean.split(' ').filter(Boolean);
-  if (tokens.length <= 1) return clean;
+  if (tokens.length >= 3) {
+    const last = tokens[tokens.length - 1];
+    const isStandaloneCode =
+      last.length >= 4 &&
+      /^[A-Z0-9][A-Z0-9\-\/._]*$/.test(last) &&
+      /[A-Z]/.test(last) &&
+      /[0-9]/.test(last);
+    if (isStandaloneCode) tokens.pop();
+  }
 
-  const kept = tokens.filter((t) => !isModelCodeToken(t));
-  if (kept.length <= 1) return clean;
-
-  return kept.slice(0, 4).join(' ');
+  return tokens.join(' ');
 }
 
 /*

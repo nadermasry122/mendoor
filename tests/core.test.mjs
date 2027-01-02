@@ -14,7 +14,10 @@ import { DeviceSession } from '../src/core/device/DeviceSession.js';
 import { TypePlateClassifier } from '../src/core/scanner/TypePlateClassifier.js';
 import { ToastService } from '../src/core/ToastService.js';
 import { IfixitService } from '../src/core/services/IfixitService.js';
+import { WebSearchService } from '../src/core/services/WebSearchService.js';
+import { bestSearchTerm as workerBestSearchTerm } from '../functions/sources.js';
 import {
+  bestSearchTerm,
   normalizeSearchTerm,
   matchesExactSearchTerm,
   classifyGuideMatches,
@@ -711,6 +714,50 @@ test('ModelResolver: erkennt Modellcodes und löst bekannte Familien auf', () =>
     'DualShock 4'
   );
   assert.equal(canonicalFromSuggestion({ title: 'CUH-ZCT1E' }), null);
+});
+
+test('Websuche: bestSearchTerm erhält Produktnamen und entfernt Modellcodes', () => {
+  assert.equal(bestSearchTerm('iPhone 15 Pro Max – A2849'), 'iPhone 15 Pro Max');
+  assert.equal(bestSearchTerm('iPhone 15 Pro Max - A2849'), 'iPhone 15 Pro Max');
+  assert.equal(bestSearchTerm('Sony WH-1000XM5 – YY2954'), 'Sony WH-1000XM5');
+  assert.equal(bestSearchTerm('Samsung Galaxy Watch6 Classic – SM-R960'), 'Samsung Galaxy Watch6 Classic');
+  assert.equal(bestSearchTerm('Samsung Galaxy Watch6'), 'Samsung Galaxy Watch6');
+  assert.equal(bestSearchTerm('GoPro HERO12 Black – CHDHX-121'), 'GoPro HERO12 Black');
+  assert.equal(bestSearchTerm('Dyson V11 Absolute – SV14'), 'Dyson V11 Absolute');
+  assert.equal(bestSearchTerm('Framework Laptop 13 – FRANB'), 'Framework Laptop 13');
+  assert.equal(bestSearchTerm("De'Longhi Magnifica S – ECAM 22.110.B"), "De'Longhi Magnifica S");
+  assert.equal(
+    bestSearchTerm('MacBook Air 15" (M2, 2023) – A2941'),
+    'MacBook Air 15" (M2, 2023)'
+  );
+  assert.equal(bestSearchTerm('iPhone 15 Pro Max A2849'), 'iPhone 15 Pro Max');
+  assert.equal(bestSearchTerm(''), '');
+  /* Client und Worker müssen denselben Suchbegriff bilden. */
+  for (const input of [
+    'iPhone 15 Pro Max – A2849',
+    'Sony WH-1000XM5 – YY2954',
+    'Samsung Galaxy Watch6 Classic – SM-R960',
+    'MacBook Air 15" (M2, 2023) – A2941',
+    "De'Longhi Magnifica S – ECAM 22.110.B",
+  ]) {
+    assert.equal(workerBestSearchTerm(input), bestSearchTerm(input), input);
+  }
+});
+
+test('Websuche: bekannte Modellcode-Familie nutzt kanonischen Namen', async () => {
+  const status = new FeatureStatusStore([{ id: 'websearch', label: 'Web-Suche' }]);
+  const calls = [];
+  const http = {
+    getJson: async (url) => {
+      calls.push(url);
+      return { items: [{ title: 'DualSense', url: 'https://example.test' }] };
+    },
+  };
+  const service = new WebSearchService({ status, http });
+  const items = await service.search('CFI-ZCT1W');
+  assert.equal(items.length, 1);
+  assert.equal(calls[0], '/api/websearch?q=DualSense');
+  assert.match(service.googleFallbackUrl('CUH-ZCT1E'), /DualShock%204%20Reparatur/);
 });
 
 test('IfixitService: Modellcodes werden dynamisch und per Familie aufgelöst', async () => {
