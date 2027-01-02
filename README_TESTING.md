@@ -25,6 +25,10 @@ npm run test:worker
 npm run test:e2e
 ```
 
+Die E2E-Tests laufen lokal sichtbar in Google Chrome (`channel: 'chrome'`,
+`headless: false`), damit jeder Schritt live mitverfolgt werden kann. In CI
+(`CI=1`) starten sie weiterhin headless.
+
 Nur die neuen responsiven Layout-Tests:
 
 ```bash
