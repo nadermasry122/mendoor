@@ -47,16 +47,47 @@ export class TypePlateClassifier {
     'latitude', 'xps', 'inspiron', 'precision', 'vostro', 'elitebook', 'pavilion', 'envy', 'spectre', 'omen',
     'ideapad', 'legion', 'yoga', 'zenbook', 'vivobook', 'rog', 'tuf', 'predator', 'aspire', 'nitro', 'swift',
     'vaio', 'satellite', 'portege', 'probook', 'chromebook',
+    'fujitsu', 'fellowes', 'gbc', 'ubiquiti', 'cisco', 'synology', 'apc', 'yealink', 'netgear', 'jabra',
+    'gigaset', 'garmin', 'makita', 'metabo', 'festool', 'dewalt', 'mirka', 'steinel', 'weller', 'milwaukee',
+    'fein', 'einhell', 'wacker', 'atika', 'hilti', 'kaeser', 'honda', 'stihl', 'husqvarna', 'gardena',
+    'jura', 'wmf', 'liebherr', 'bartscher', 'rational', 'caso', 'brita', 'kaercher', 'kärcher', 'kraenzle',
+    'kränzle', 'trotec', 'epson', 'behringer', 'cameo', 'manfrotto', 'fluke', 'benning', 'flir', 'leica',
+    'rigol', 'kern', 'zeiss', 'testo', 'elcometer', 'jungheinrich', 'zebra', 'zoll', 'omron', 'draeger',
+    'dräger', 'dji', 'brother', "de'longhi", 'solo',
   ];
 
   /** Einheitenähnliche Token, die keine Modellbezeichnung sind. @private */
-  static #UNIT_LIKE = /^\d+([.,]\d+)?[-\/]?\d*(v|va|w|kw|a|ma|mah|wh|hz|khz|ghz|db|kg|g|ml|l)$/i;
+  static #UNIT_LIKE = /^(?:(?:dc|ac)[\s-]?)?\d+(?:[.,]\d+)?[-\/]?\d*(?:v|va|w|kw|a|ma|mah|wh|hz|khz|ghz|db|kg|g|ml|l)(?:dc|ac)?$/i;
+
+  /** Mehrfache elektrische Angaben wie „5V-1500mA“, „DC5V-800mA“ oder „19V 3.34A“. @private */
+  static #UNIT_SEQUENCE = /^(?:(?:dc|ac)[\s-]?)?(?:\d+(?:[.,]\d+)?\s*(?:v|va|w|kw|a|ma|mah|wh|hz|khz|ghz|db|kg|g|ml|l)(?:dc|ac)?)(?:\s*[-–—\/~⎓]\s*\d+(?:[.,]\d+)?\s*(?:v|va|w|kw|a|ma|mah|wh|hz|khz|ghz|db|kg|g|ml|l)(?:dc|ac)?)*$/i;
+
+  /** Ein zusammenhängender Modellcode wie G502, T14 oder DS923+. @private */
+  static #MODEL_TOKEN = /^[A-Za-z0-9][A-Za-z0-9+\-./:_]{2,29}$/;
+
+  /** Namenszusatz hinter einem Modellcode, z. B. HERO in „G502 HERO“. @private */
+  static #SUFFIX_TOKEN = /^[A-Za-z][A-Za-z+\-]{1,15}$/;
+
+  /** Vollständig aus Großbuchstaben, Ziffern und Code-Trennzeichen. @private */
+  static #CODE_LINE = /^[A-Z0-9][A-Z0-9+\-./:_]*(?:\s+[A-Z0-9][A-Z0-9+\-./:_]*){0,7}$/;
 
   /** Regel R1: explizites Label gefolgt von einem Identifier. @private */
   static #LABELED = /\b(?:model|modell|typ|type|p\/?n|part\s*(?:no|number)|mtm)\b\.?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-\/]{2,24})/i;
 
-  /** Regel R3: menschenlesbares Muster „Wort + Zahl“. @private */
-  static #WORD_NUMBER = /\b([A-Z][a-zA-Z]{2,15}(?:\s+[A-Z][a-zA-Z]{2,15})?\s+[A-Z]?\d{1,5}[A-Z]{0,3})\b/;
+  /** Regel R3: menschenlesbares Muster „Wort + Zahl“ mit Modellzusätzen. @private */
+  static #WORD_NUMBER = /\b([A-Z][A-Za-z0-9+'.-]{2,20}(?:\s+[A-Z][A-Za-z+\-]{1,15}){0,2}\s+[A-Z]{0,3}\d{1,5}(?:[.,]\d{1,3})?[A-Z]{0,3}(?:-[A-Z0-9]{1,5})?\+?(?:\s+[A-Z][A-Za-z0-9+]{0,15}){0,2})\b/;
+
+  /** Regulatorische/technische Zeilen, deren Werte keine Modellnamen sind. @private */
+  static #REGULATORY_MARKERS = /\b(?:fcc\s*id|ic\s*:|nom\b|anatel|conatel|cmiit|msip|rrm\b|imda\b|vcci\b|eac\b|kc\b|rohs\b|weee\b|made\s+in|fabricado\s+en|hecho\s+en|assembled\s+in|designed\s+in|input\b|output\b|rating\b|voltage\b|current\b|frequency\b|serial\s*(?:no|number)?|s\/n\b|imei\b|meid\b|mac\s*(?:address|id)?)\b/i;
+
+  /** Wörter, die nie als Namenszusatz eines Modellcodes taugen. @private */
+  static #NOISE_WORDS = new Set([
+    'fcc', 'id', 'ic', 'nom', 'anatel', 'conatel', 'cmiit', 'msip', 'rrm', 'imda', 'vcci', 'eac',
+    'kc', 'ce', 'ul', 'rohs', 'weee', 'made', 'china', 'fabricado', 'hecho', 'assembled', 'designed',
+    'input', 'output', 'rating', 'voltage', 'current', 'frequency', 'power', 'battery', 'serial', 'dc', 'ac',
+    'imei', 'meid', 'mac', 'sku', 'ean', 'upc', 'model', 'modell', 'typ', 'type', 'p/n', 's/n',
+    'part', 'no', 'number', 'ref',
+  ]);
 
   /**
    * Übersetzt ein OCR-Ergebnis in eine interpretierte Struktur.
@@ -189,31 +220,64 @@ export class TypePlateClassifier {
    * @param {Array<{ text: string, score: number }>} scored Sammelbehälter.
    */
   #collectFromLine(line, scored) {
-    const lower = line.toLowerCase();
-
-    // RULE 1: explizites Label
+    // RULE 1: explizites Label — stärkstes Signal, unabhängig von
+    // Marke/Format. Wird auch auf regulatorischen Zeilen geprüft.
     const labelMatch = line.match(TypePlateClassifier.#LABELED);
-    if (labelMatch?.[1]) this.#pushCandidate(scored, labelMatch[1], 6);
+    if (labelMatch?.[1]) {
+      this.#pushCandidate(scored, labelMatch[1], 8, { labeled: true });
+    }
+
+    // Regulatorik-Zeilen enthalten Zertifizierungs-/Normdaten statt
+    // Modellbezeichnungen (z. B. FCC ID, IC, ANATEL, CONATEL, NOM).
+    if (TypePlateClassifier.#REGULATORY_MARKERS.test(line)) return;
+
+    const tokens = line.match(/[A-Za-z0-9][A-Za-z0-9\-\/+._:]{2,29}/g) || [];
 
     // RULE 2: identifier-förmige Token (Buchstabe + Ziffer, keine Einheit)
-    const tokens = line.match(/[A-Za-z0-9][A-Za-z0-9\-\/]{2,19}/g) || [];
     for (const token of tokens) {
-      const hasLetter = /[A-Za-z]/.test(token);
-      const hasDigit = /\d/.test(token);
-      if (hasLetter && hasDigit && !TypePlateClassifier.#UNIT_LIKE.test(token)) {
-        this.#pushCandidate(scored, token, 4);
+      if (this.#isModelToken(token)) this.#pushCandidate(scored, token, 4);
+    }
+
+    // RULE 2b: Modellcode + Bezeichnung, z. B. „G502 HERO“
+    for (let index = 0; index < tokens.length - 1; index += 1) {
+      const code = tokens[index];
+      const suffix = tokens[index + 1];
+      const suffixKey = suffix.toLowerCase();
+      if (
+        this.#isModelToken(code) &&
+        TypePlateClassifier.#SUFFIX_TOKEN.test(suffix) &&
+        !TypePlateClassifier.#STOPWORDS.has(suffixKey) &&
+        !TypePlateClassifier.#NOISE_WORDS.has(suffixKey)
+      ) {
+        this.#pushCandidate(scored, `${code} ${suffix}`, 6);
       }
     }
 
-    // RULE 3: „Wort + Zahl“
+    // RULE 3: „Wort + Zahl“ — nicht erneut auf einen bereits erkannten
+    // Modellcode anwenden (sonst wird z. B. „CFI-ZCT1W DC 5V“ ein Kandidat).
     const wordNumberMatch = line.match(TypePlateClassifier.#WORD_NUMBER);
-    if (wordNumberMatch?.[1]) this.#pushCandidate(scored, wordNumberMatch[1], 5);
+    if (wordNumberMatch?.[1]) {
+      const firstWord = wordNumberMatch[1].split(/\s+/)[0];
+      if (!this.#isModelToken(firstWord)) {
+        this.#pushCandidate(scored, wordNumberMatch[1], 5);
+      }
+    }
 
-    // Marken-Boost: kurze Zeilen mit Markenbezug als Ganzes übernehmen.
-    const brandHit = TypePlateClassifier.#KNOWN_BRANDS.find((brand) => lower.includes(brand));
-    if (brandHit) {
+    // RULE 4: reine Code-Zeile wie „3 601 JH5 000“ oder „9987654-01“
+    if (this.#isCodeLine(line)) this.#pushCandidate(scored, line, 5);
+
+    // Marken-Boost: saubere kurze Zeilen mit Markenbezug als Ganzes.
+    // Zeilen mit OCR-Müll wie „logitech (1“ werden verworfen; eine
+    // Zeile, die nur aus der Marke besteht („SONY®“), ist kein Modell.
+    if (this.#hasBrand(line) && !this.#hasStrayNoise(line)) {
       const wordCount = line.split(/\s+/).filter(Boolean).length;
-      if (wordCount <= 6) this.#pushCandidate(scored, line, 3);
+      if (wordCount <= 6) {
+        const containsModel =
+          tokens.some((token) => this.#isModelToken(token)) || /\d/.test(line);
+        if (!(wordCount === 1 && !containsModel)) {
+          this.#pushCandidate(scored, line, containsModel ? 6 : 3);
+        }
+      }
     }
   }
 
@@ -223,33 +287,97 @@ export class TypePlateClassifier {
    * @param {Array<{ text: string, score: number }>} scored Sammelbehälter.
    * @param {string} raw Roher Kandidatentext.
    * @param {number} baseScore Basisbewertung der Fundregel.
+   * @param {{ labeled?: boolean }} [options] Kennzeichnet R1-Treffer.
    */
-  #pushCandidate(scored, raw, baseScore) {
-    const text = (raw || '').trim().replace(/^[:\-#.\s]+|[.,;:\-\s]+$/g, '');
+  #pushCandidate(scored, raw, baseScore, { labeled = false } = {}) {
+    const text = (raw || '')
+      .trim()
+      .replace(/^[:\-#.\s]+|[.,;:\-\s]+$/g, '')
+      .replace(/[®™]+$/g, '')
+      .trim();
     if (!text || text.length < 3 || text.length > 40) return;
     if (/^\d{1,2}$/.test(text)) return;
     if (TypePlateClassifier.#STOPWORDS.has(text.toLowerCase())) return;
+    if (this.#isUnitLike(text)) return;
+    if (this.#hasStrayNoise(text)) return;
 
-    scored.push({ text, score: this.#rankCandidate(text, baseScore) });
+    scored.push({ text, score: this.#rankCandidate(text, baseScore, labeled) });
   }
 
   /**
    * Stuft einen Kandidaten hoch oder ab: Marken- und Mehrwort-Namen
    * werden bevorzugt, alleinstehende Modellcodes zurückgestuft.
+   * Explizit gelabelte Treffer (R1) bleiben davon ausgenommen.
    * @private
    * @param {string} text Bereinigter Kandidat.
    * @param {number} baseScore Basisbewertung der Fundregel.
+   * @param {boolean} labeled Ob der Kandidat aus Regel R1 stammt.
    * @returns {number} Endgültige Priorisierung.
    */
-  #rankCandidate(text, baseScore) {
-    const lower = text.toLowerCase();
-    const hasBrand = TypePlateClassifier.#KNOWN_BRANDS.some((brand) =>
-      brand.length <= 3 ? new RegExp(`\\b${brand}\\b`).test(lower) : lower.includes(brand)
-    );
+  #rankCandidate(text, baseScore, labeled = false) {
+    const hasBrand = this.#hasBrand(text);
     const multiWord = /\s/.test(text);
     const bareCode = !multiWord && /[A-Za-z]/.test(text) && /\d/.test(text);
 
-    return baseScore + (hasBrand ? 4 : 0) + (multiWord ? 2 : 0) - (bareCode ? 3 : 0);
+    return (
+      baseScore +
+      (hasBrand ? 4 : 0) +
+      (multiWord ? 2 : 0) -
+      (bareCode && !labeled ? 3 : 0)
+    );
+  }
+
+  /** @private */
+  #hasBrand(text) {
+    const lower = String(text || '').toLowerCase();
+    return TypePlateClassifier.#KNOWN_BRANDS.some((brand) =>
+      brand.length <= 3 ? new RegExp(`\\b${brand}\\b`).test(lower) : lower.includes(brand)
+    );
+  }
+
+  /** @private */
+  #isUnitLike(token) {
+    return (
+      TypePlateClassifier.#UNIT_LIKE.test(token) ||
+      TypePlateClassifier.#UNIT_SEQUENCE.test(token)
+    );
+  }
+
+  /** @private */
+  #isModelToken(token) {
+    return (
+      TypePlateClassifier.#MODEL_TOKEN.test(token) &&
+      /[A-Za-z]/.test(token) &&
+      /\d/.test(token) &&
+      !this.#isUnitLike(token)
+    );
+  }
+
+  /** @private */
+  #isCodeLine(line) {
+    const text = String(line || '').trim();
+    if (text.length < 4 || text.length > 40) return false;
+    if (!/\d/.test(text) || !TypePlateClassifier.#CODE_LINE.test(text)) return false;
+    if (this.#hasStrayNoise(text)) return false;
+
+    const tokens = text.split(/\s+/);
+    if (tokens.every((token) => this.#isUnitLike(token))) return false;
+
+    return (
+      tokens.some((token) => this.#isModelToken(token)) ||
+      tokens.some((token) => /\d{3,}/.test(token))
+    );
+  }
+
+  /** @private */
+  #hasStrayNoise(text) {
+    const value = String(text || '');
+    for (const [open, close] of [['(', ')'], ['[', ']'], ['{', '}']]) {
+      const opens = value.split(open).length - 1;
+      const closes = value.split(close).length - 1;
+      if (opens !== closes) return true;
+    }
+    return /[|=\~^]/.test(value);
   }
 
   /**
@@ -297,12 +425,12 @@ export class TypePlateClassifier {
     if (!line || !line.trim()) return 0;
 
     const trimmed = line.trim();
-    const lower = trimmed.toLowerCase();
     let score = 0;
 
     if (TypePlateClassifier.#PLATE_LABELS.test(trimmed)) score += 4;
-    if (TypePlateClassifier.#KNOWN_BRANDS.some((brand) => lower.includes(brand))) score += 3;
+    if (this.#hasBrand(trimmed)) score += 3;
     if (TypePlateClassifier.#PLATE_SPECS.test(trimmed)) score += 2;
+    if (TypePlateClassifier.#WORD_NUMBER.test(trimmed)) score += 2;
     if (/\b[A-Z0-9][A-Z0-9\-\/]{3,}\b/.test(trimmed)) score += 2;
     if (/^[A-Z0-9\s\-\/.:]+$/.test(trimmed) && trimmed.length <= 30) score += 1;
 
