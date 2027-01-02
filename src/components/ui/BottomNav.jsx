@@ -22,13 +22,13 @@ export function BottomNav({ active, onNavigate, onScan }) {
         <Icon name="help" />
         <span>Hilfe</span>
       </button>
-      <button
+      {/** <button
         className={`nav-btn ${active === 'profile' ? 'active' : ''}`}
         onClick={() => onNavigate('profile')}
       >
         <Icon name="user" />
         <span>Profil</span>
-      </button>
+      </button> **/}
     </nav>
   );
 }
